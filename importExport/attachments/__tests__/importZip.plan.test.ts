@@ -171,6 +171,107 @@ describe('planAttachmentsZipFromBase64', () => {
     });
   });
 
+  it('does not bind an omitted filename to another attachment by stem coincidence', async () => {
+    const records = [
+      { id: 'report', originalFilename: 'other.jpg', byteSize: 12 },
+      { id: 'att-2', originalFilename: 'report.jpg', byteSize: 12 },
+    ];
+    const base64 = await zipBase64({
+      'manifest.json': manifestJson('report'),
+      'files/report': 'photo-bytes',
+      'files/report.jpg': 'photo-bytes',
+    });
+    await expect(
+      planAttachmentsZipFromBase64(base64, records),
+    ).resolves.toEqual({
+      outcome: 'apply',
+      matchedIds: ['report', 'att-2'],
+      skippedIds: [],
+    });
+  });
+
+  it('skips an omitted files/{id}.ext member when only the stem matches an id', async () => {
+    const records = [
+      { id: 'att-1', originalFilename: 'a.jpg', byteSize: 12 },
+    ];
+    const base64 = await zipBase64({
+      'manifest.json': manifestJson('att-1'),
+      'files/att-1': 'photo-bytes',
+      'files/att-1.pdf': 'unrelated-pdf',
+    });
+    await expect(
+      planAttachmentsZipFromBase64(base64, records),
+    ).resolves.toEqual({
+      outcome: 'apply',
+      matchedIds: ['att-1'],
+      skippedIds: ['att-1'],
+    });
+  });
+
+  it('does not guess when an omitted filename is ambiguous or already claimed', async () => {
+    const records = [
+      { id: 'att-1', originalFilename: 'receipt.jpg', byteSize: 12 },
+      { id: 'att-2', originalFilename: 'receipt.jpg', byteSize: 12 },
+    ];
+    const base64 = await zipBase64({
+      'manifest.json': JSON.stringify({
+        formatVersion: 1,
+        exportedAt,
+        files: [
+          {
+            attachmentId: 'att-1',
+            originalFilename: 'receipt.jpg',
+            contentType: 'image/jpeg',
+            byteSize: 12,
+            relativePath: 'files/att-1',
+          },
+        ],
+      }),
+      'files/att-1': 'photo-bytes',
+      // Simulated export name belongs to the already-matched att-1;
+      // unique original filename is ambiguous between att-1 and att-2.
+      'files/receipt.jpg': 'photo-bytes',
+    });
+    await expect(
+      planAttachmentsZipFromBase64(base64, records),
+    ).resolves.toEqual({
+      outcome: 'apply',
+      matchedIds: ['att-1'],
+      skippedIds: ['receipt'],
+    });
+  });
+
+  it('rematches an omitted duplicate-name export via its simulated (2) name', async () => {
+    const records = [
+      { id: 'att-1', originalFilename: 'receipt.jpg', byteSize: 12 },
+      { id: 'att-2', originalFilename: 'receipt.jpg', byteSize: 12 },
+    ];
+    const base64 = await zipBase64({
+      'manifest.json': JSON.stringify({
+        formatVersion: 1,
+        exportedAt,
+        files: [
+          {
+            attachmentId: 'att-1',
+            originalFilename: 'receipt.jpg',
+            contentType: 'image/jpeg',
+            byteSize: 12,
+            relativePath: 'files/receipt.jpg',
+          },
+        ],
+      }),
+      'files/receipt.jpg': 'photo-bytes',
+      'files/receipt (2).jpg': 'photo-bytes',
+    });
+    await expect(
+      planAttachmentsZipFromBase64(base64, records),
+    ).resolves.toEqual({
+      outcome: 'apply',
+      matchedIds: ['att-1', 'att-2'],
+      skippedIds: [],
+    });
+  });
+
   it('does not treat junk files/ names as skipped zip members', async () => {
     const records = [
       { id: 'att-1', originalFilename: 'a.jpg', byteSize: 12 },

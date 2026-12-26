@@ -39,6 +39,7 @@ import {
   fonts,
   fontSize,
   iconSize,
+  layout,
   radii,
   space,
   type CardGradientVariant,
@@ -378,7 +379,7 @@ export function ManageOriginChip({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   list: {
-    paddingBottom: space[24],
+    paddingBottom: layout.screenBottomPadding,
   },
   staticList: {
     // gap set inline from compact

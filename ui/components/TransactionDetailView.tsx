@@ -59,7 +59,7 @@ import { formatTransactionLinkLabel } from '@/ui/presentation/transactionLinkLab
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { AttachmentReadSection } from '@/ui/attachments/AttachmentReadSection';
 import { ViewOnlyHintStrip } from '@/ui/components/ViewOnlyHintStrip';
-import { colors, moneyFlow } from '@/ui/theme/tokens';
+import { colors, layout, moneyFlow } from '@/ui/theme/tokens';
 
 type TransactionDetailViewProps = {
   transaction: Transaction;
@@ -318,9 +318,13 @@ export function TransactionDetailView({
       <ViewOnlyHintStrip message={viewOnlyHint} />
       <ScrollView
         style={[styles.flex, { backgroundColor: tint }]}
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingBottom: layout.screenBottomPadding },
+        ]}
         keyboardShouldPersistTaps="always"
         showsVerticalScrollIndicator={false}
+        overScrollMode="never"
       >
         <View style={styles.typeRow}>
           {TYPE_OPTIONS.map((opt) => {

@@ -94,7 +94,7 @@ export function BudgetPaceSheet({
           horizontal
           nestedScrollEnabled
           bounces={false}
-          showsHorizontalScrollIndicator
+          showsHorizontalScrollIndicator={false}
         >
           <View style={styles.grid}>
             <View style={styles.headerRow}>

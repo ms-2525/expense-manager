@@ -14,6 +14,7 @@ import { shareCacheFileThenDelete } from '@/importExport/shareCacheFile';
 
 import {
   MAX_IMPORT_DATA_ROWS,
+  MAX_MASTER_SHEET_ROWS,
   buildExportFileName,
   buildExportWorkbook,
   cacheFileUri,
@@ -23,9 +24,15 @@ import {
   type ExportSummary,
   type LoadedExportData,
 } from '@/importExport/excel';
-import { openAppDatabase } from '@/storage/local';
+import {
+  DEFAULT_AMOUNT_DISPLAY_FORMAT,
+  formatGroupedCount,
+  type AmountDisplayFormat,
+} from '@/domain/money';
+import { getUserProfile, openAppDatabase } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { Button } from '@/ui/components/Button';
+import { CountCell, CountGrid } from '@/ui/components/CountCell';
 import { confirmPaint } from '@/ui/components/dialogActionPaint';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
@@ -48,6 +55,23 @@ import {
   space,
 } from '@/ui/theme/tokens';
 
+/** True only when an exported transaction actually references an archived account. */
+function exportUsesArchivedAccount(data: LoadedExportData): boolean {
+  const archivedNames = new Set(
+    data.masters.accounts
+      .filter((account) => account.isArchived)
+      .map((account) => account.name.trim().toLowerCase()),
+  );
+  if (archivedNames.size === 0) return false;
+  return data.transactions.some((tx) =>
+    [tx.outflowAccountId, tx.inflowAccountId].some((accountId) => {
+      if (!accountId) return false;
+      const name = data.nameMaps.accountName.get(accountId);
+      return name != null && archivedNames.has(name.trim().toLowerCase());
+    }),
+  );
+}
+
 export default function ExcelExportScreen() {
   const router = useRouter();
   const { userId } = useDataMode();
@@ -57,6 +81,8 @@ export default function ExcelExportScreen() {
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [data, setData] = useState<LoadedExportData | null>(null);
+  const [amountDisplayFormat, setAmountDisplayFormat] =
+    useState<AmountDisplayFormat>(DEFAULT_AMOUNT_DISPLAY_FORMAT);
   const [fileNamePreview, setFileNamePreview] = useState(buildExportFileName());
   /** PRD §14.4 — default off. */
   const [includeMasters, setIncludeMasters] = useState(false);
@@ -70,8 +96,12 @@ export default function ExcelExportScreen() {
     beginSoftLoad(userId);
     try {
       const db = await openAppDatabase();
-      const loaded = await loadExportData(db, userId);
+      const [loaded, profile] = await Promise.all([
+        loadExportData(db, userId),
+        getUserProfile(db, userId),
+      ]);
       setData(loaded);
+      if (profile) setAmountDisplayFormat(profile.amountDisplayFormat);
       setFileNamePreview(buildExportFileName());
       setError(null);
       markSoftPainted(userId);
@@ -127,6 +157,22 @@ export default function ExcelExportScreen() {
     hasSummary: data != null,
   });
 
+  const overCapMasterSheets =
+    includeMasters && data
+      ? (
+          [
+            ['Categories', data.masters.categories.length],
+            ['Subcategories', data.masters.subcategories.length],
+            ['Payment Modes', data.masters.paymentModes.length],
+            ['Tags', data.masters.tags.length],
+            ['Payees', data.masters.payees.length],
+            ['Cashback Rates', data.masters.cashbackRates.length],
+          ] as const
+        )
+          .filter(([, count]) => count > MAX_MASTER_SHEET_ROWS)
+          .map(([name]) => name)
+      : [];
+
   if (paint === 'loading') {
     return (
       <Screen edges={['bottom', 'left', 'right']}>
@@ -164,8 +210,9 @@ export default function ExcelExportScreen() {
         <View style={styles.exportHero}>
           <Text style={styles.exportHeroTitle}>Full export</Text>
           <Text style={styles.exportHeroSub}>
-            Every transaction (including Reconciled, SMS text, running balances).
-            Optionally add accounts, bill trackers, recurring, budgets, and
+            Every transaction (including Reconciled, SMS text, running balances,
+            reward point value, recurring template, and timestamps). Optionally
+            add accounts, account types, bill trackers, recurring, budgets, and
             global master sheets (Icon is its own column).
           </Text>
           <View style={styles.filenameBox}>
@@ -182,10 +229,11 @@ export default function ExcelExportScreen() {
           <View style={styles.toggleBody}>
             <Text style={styles.toggleTitle}>Include masters</Text>
             <Text style={styles.toggleSub}>
-              Accounts and Bill Trackers (notes + attachment names), Recurring,
-              Budgets, plus categories, subcategories, modes, tags, payees,
-              cashback rates (global). Icon is its own column — never inside
-              the name.
+              Accounts (Reward Point Value, Minimum Balance, Color, Sort Order)
+              and Account Types, Bill Trackers (notes + attachment names),
+              Recurring, Budgets, plus categories, subcategories, modes, tags,
+              payees (aliases), and cashback rates (global; Sort Order
+              included). Icon is its own column — never inside the name.
             </Text>
           </View>
           <Toggle value={includeMasters} onValueChange={setIncludeMasters} />
@@ -195,17 +243,30 @@ export default function ExcelExportScreen() {
           <View style={styles.softNote}>
             <Text style={styles.softNoteText}>
               This file has {data.summary.grand.total} transaction rows. Import
-              allows at most {MAX_IMPORT_DATA_ROWS}. Use Full backup to migrate
-              the phone — this export cannot be imported back into the app.
+              transactions allows at most {MAX_IMPORT_DATA_ROWS}.
+              Use Full backup to migrate the phone - the Transactions sheet
+              cannot be imported back into the app.
             </Text>
           </View>
         ) : null}
 
-        {data?.masters.accounts.some((account) => account.isArchived) ? (
+        {overCapMasterSheets.length > 0 ? (
           <View style={styles.softNote}>
             <Text style={styles.softNoteText}>
-              This export includes archived accounts. Import will refuse the
-              whole file until those pots are unarchived, or use Full backup.
+              {overCapMasterSheets.join(', ')} has/have more than{' '}
+              {MAX_MASTER_SHEET_ROWS} rows. Master import allows at most{' '}
+              {MAX_MASTER_SHEET_ROWS} per sheet. Use Full backup to migrate the
+              phone - these sheets cannot be imported back into the app.
+            </Text>
+          </View>
+        ) : null}
+
+        {data && exportUsesArchivedAccount(data) ? (
+          <View style={styles.softNote}>
+            <Text style={styles.softNoteText}>
+              This export includes transactions on archived accounts. Import
+              transactions refuses the whole file until those pots are
+              unarchived, or use Full backup.
             </Text>
           </View>
         ) : null}
@@ -228,11 +289,41 @@ export default function ExcelExportScreen() {
         {empty ? (
           <EmptyState
             title="No transactions yet"
-            body="Turn on Include masters to export accounts, bill trackers, recurring, budgets, and lists, or add transactions first."
+            body="Turn on Include masters to export accounts, account types, bill trackers, recurring, budgets, and global lists, or add transactions first."
           />
         ) : (
           <>
-            <CountGrid grand={summary!.grand} />
+            <CountGrid style={styles.countGrid}>
+              <CountCell
+                n={summary!.grand.expense}
+                label="Exp"
+                tone="exp"
+                amountDisplayFormat={amountDisplayFormat}
+              />
+              <CountCell
+                n={summary!.grand.investment}
+                label="Inv"
+                tone="inv"
+                amountDisplayFormat={amountDisplayFormat}
+              />
+              <CountCell
+                n={summary!.grand.income}
+                label="Inc"
+                tone="inc"
+                amountDisplayFormat={amountDisplayFormat}
+              />
+              <CountCell
+                n={summary!.grand.transfer}
+                label="Trf"
+                tone="xfer"
+                amountDisplayFormat={amountDisplayFormat}
+              />
+              <CountCell
+                n={summary!.grand.total}
+                label="Total"
+                amountDisplayFormat={amountDisplayFormat}
+              />
+            </CountGrid>
             <Text style={styles.listLabel}>By account</Text>
             {summary!.byAccount.map((acct) => (
               <View key={acct.accountId} style={styles.acctCard}>
@@ -253,28 +344,35 @@ export default function ExcelExportScreen() {
                     ) : null}
                   </View>
                   <View style={styles.acctTotal}>
-                    <Text style={styles.acctTotalN}>{acct.rowTotal}</Text>
+                    <Text
+                      style={styles.acctTotalN}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.7}
+                    >
+                      {formatGroupedCount(acct.rowTotal, amountDisplayFormat)}
+                    </Text>
                     <Text style={styles.acctTotalL}>rows</Text>
                   </View>
                 </View>
                 <View style={styles.ietRow}>
                   <IetCell
-                    n={acct.income}
+                    n={formatGroupedCount(acct.income, amountDisplayFormat)}
                     label="Inc"
                     tone="inc"
                   />
                   <IetCell
-                    n={acct.expense}
+                    n={formatGroupedCount(acct.expense, amountDisplayFormat)}
                     label="Exp"
                     tone="exp"
                   />
                   <IetCell
-                    n={acct.investment}
+                    n={formatGroupedCount(acct.investment, amountDisplayFormat)}
                     label="Inv"
                     tone="inv"
                   />
                   <IetCell
-                    n={acct.transfer}
+                    n={formatGroupedCount(acct.transfer, amountDisplayFormat)}
                     label="Trf"
                     tone="xfer"
                   />
@@ -310,55 +408,12 @@ export default function ExcelExportScreen() {
   );
 }
 
-function CountGrid({
-  grand,
-}: {
-  grand: ExportSummary['grand'];
-}) {
-  return (
-    <View style={styles.countGrid}>
-      <CountCell n={grand.expense} label="Exp" tone="exp" />
-      <CountCell n={grand.investment} label="Inv" tone="inv" />
-      <CountCell n={grand.income} label="Inc" tone="inc" />
-      <CountCell n={grand.transfer} label="Trf" tone="xfer" />
-      <CountCell n={grand.total} label="Total" />
-    </View>
-  );
-}
-
-function CountCell({
-  n,
-  label,
-  tone,
-}: {
-  n: number;
-  label: string;
-  tone?: 'exp' | 'inc' | 'xfer' | 'inv';
-}) {
-  return (
-    <View style={styles.countCell}>
-      <Text
-        style={[
-          styles.countN,
-          tone === 'exp' && styles.nExp,
-          tone === 'inv' && styles.nInv,
-          tone === 'inc' && styles.nInc,
-          tone === 'xfer' && styles.nXfer,
-        ]}
-      >
-        {n}
-      </Text>
-      <Text style={styles.countL}>{label}</Text>
-    </View>
-  );
-}
-
 function IetCell({
   n,
   label,
   tone,
 }: {
-  n: number;
+  n: string | number;
   label: string;
   tone: 'exp' | 'inc' | 'xfer' | 'inv';
 }) {
@@ -372,6 +427,9 @@ function IetCell({
           tone === 'inc' && styles.nInc,
           tone === 'xfer' && styles.nXfer,
         ]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
       >
         {n}
       </Text>
@@ -384,7 +442,7 @@ const styles = StyleSheet.create({
   pad: {
     paddingHorizontal: layout.screenHorizontalPadding,
     paddingTop: space[8],
-    paddingBottom: 120,
+    paddingBottom: layout.screenBottomPadding,
   },
   centered: {
     flex: 1,
@@ -484,33 +542,7 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   countGrid: {
-    flexDirection: 'row',
-    gap: space[8],
     marginBottom: space[14],
-  },
-  countCell: {
-    flex: 1,
-    paddingVertical: space[10],
-    paddingHorizontal: space[8],
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.stroke,
-    backgroundColor: colors.surfaceHighlightVeil60,
-    alignItems: 'center',
-  },
-  countN: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize['2xl'],
-    letterSpacing: -0.5,
-    color: colors.textPrimary,
-  },
-  countL: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xs,
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-    color: colors.textMuted,
-    marginTop: 3,
   },
   nExp: { color: colors.moneyNegative },
   nInv: { color: colors.accentOrange },
@@ -561,11 +593,12 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginTop: 2,
   },
-  acctTotal: { alignItems: 'flex-end' },
+  acctTotal: { alignItems: 'flex-end', maxWidth: '48%' },
   acctTotalN: {
     fontFamily: fonts.bold,
     fontSize: fontSize.xl,
     color: colors.textPrimary,
+    textAlign: 'right',
   },
   acctTotalL: {
     fontFamily: fonts.bold,
@@ -593,6 +626,8 @@ const styles = StyleSheet.create({
     fontSize: fontSize.body,
     fontVariant: ['tabular-nums'],
     color: colors.textPrimary,
+    alignSelf: 'stretch',
+    textAlign: 'center',
   },
   ietL: {
     fontFamily: fonts.bold,

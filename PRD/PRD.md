@@ -1059,8 +1059,8 @@ Excel **may** create-missing **global masters** via **Import masters** (§14.6).
 **Format sample workbooks (keep in sync with §14.4.1 + §14.7):**  
 - `docs/samples/ExpenseManager-excel-template-v4.21.xlsx` — **documented** file: on each data/master sheet, **row 1 = Export? Yes/No**, **row 2 = Import? Yes/No**, **row 3 = headers**, row 4+ = samples (see `docs/samples/README-excel-masters-sample.md`).  
 - `docs/samples/ExpenseManager-excel-template-import-ready-v4.21.xlsx` — **import-ready** (headers on row 1 only).  
-**Official Download template (in app):** `buildTemplateWorkbook()` — **import-ready only**: Instructions + six importable master sheets (with **Icon** where applicable) + **Transactions** with §14.8 import headers only. **No** Accounts sheet. **No** export-only columns. **No** legend rows — headers on row 1.  
-**As-built:** `docs/IMPLEMENTATION.md` §5.4a — transaction import/export shipped; export Data columns expanded; **Include masters** export toggle + master sheets with Icon; multi-sheet template; `validateMastersImport` / `commitMastersImport` seams. **Import masters** hub card / full wizard UI still open.
+**Official Download template (in app):** `buildTemplateWorkbook()` — **import-ready only**: Instructions + six importable master sheets (with **Icon** where applicable; optional **Aliases** on Payees) + **Transactions** with §14.8 import headers only. **No** Accounts / Account Types / Bill Trackers / Recurring / Budgets sheets. **No** export-only columns. **No** legend rows — headers on row 1.  
+**As-built:** `docs/IMPLEMENTATION.md` §5.4a — transaction import/export + masters import/export shipped; export Data columns expanded; **Include masters** export toggle + master sheets with Icon/Sort Order; multi-sheet template; `validateMastersImport` / `commitMastersImport`.
 
 ### 14.1 Scope
 
@@ -1068,8 +1068,8 @@ Excel **may** create-missing **global masters** via **Import masters** (§14.6).
 |----------|-------------------------------------------|
 | **Transactions** (sheet name **`Transactions`**) | Account **types** CRUD; master **scope** settings |
 | **Global masters only:** categories, subcategories, payment modes, tags, payees, cashback rates | Prefs, SMS keywords |
-| **Export-only** (Include masters ON): **`Accounts`**, **`Bill Trackers`**, **`Recurring`**, **`Budgets`** — **not** on Download template; Import masters ignores | Attachment **file contents**; bill-tracker cycles/payments; leftover Budget cards (derived, not stored) |
-| **Export-only columns on Transactions:** reconciled, time, running balances, SMS text, cashback amount (calculated), attachment names/size, timestamps, status, transaction id | |
+| **Export-only** (Include masters ON): **`Accounts`**, **`Account Types`**, **`Bill Trackers`**, **`Recurring`**, **`Budgets`** — **not** on Download template; Import masters ignores | Attachment **file contents**; bill-tracker cycles/payments; leftover Budget cards (derived, not stored) |
+| **Export-only columns on Transactions:** reconciled, time, running balances, SMS text, cashback amount (calculated), reward point value, recurring template, attachment names/size, timestamps, status, transaction id, linked parent id | |
 
 - One official **workbook shape** (multiple sheets).  
 - **Two independent import entry points** (transactions vs masters) — each button only reads its sheets.  
@@ -1105,9 +1105,9 @@ Missing optional sheets are fine. Wrong headers on a present official sheet → 
 - **One** transactions sheet only — name **`Transactions`** (not `Data`; not a second “export example” sheet).  
 - **Include masters** toggle (**default OFF**):  
   - **OFF** — **Transactions** sheet only (export columns §14.4.1).  
-  - **ON** — **`Accounts`** then **`Bill Trackers`** (export-only; §14.7), then importable master sheets (§14.7, including **Icon** where schema has icons), then **`Recurring`** and **`Budgets`**, then **Transactions**.  
+  - **ON** — **`Accounts`**, then **`Account Types`**, then **`Bill Trackers`** (export-only; §14.7), then importable master sheets (§14.7, including **Icon** where schema has icons, plus **Sort Order** and Payees **Aliases**), then **`Recurring`** and **`Budgets`**, then **Transactions**.  
 - **Account-wise** master type while toggle ON: that type’s sheet is still present but **empty body** (headers only). Export **summary informs** the user which types were skipped because they are Account-wise.  
-- Global export rows only for types that are Global. **`Accounts` / `Bill Trackers` / `Recurring` / `Budgets` are always filled** when the toggle is ON (not Global/Account-wise master types).
+- Global export rows only for types that are Global. **`Accounts` / `Account Types` / `Bill Trackers` / `Recurring` / `Budgets` are always filled** when the toggle is ON (not Global/Account-wise master types).
 
 #### 14.4.1 Export Transactions sheet columns (canonical order)
 
@@ -1132,18 +1132,21 @@ Exact header strings on export sheet **`Transactions`** (import template uses th
 | Tags | tag names | **Comma-separated** with space after comma: `Tag1, Tag2` (export). Import accepts comma **or** semicolon (§14.8) |
 | Payee Payer | name | |
 | Remarks | text | |
-| Cashback Percent | `cashback_percent_bp` | Display percent; blank if 0 |
-| Cashback Amount | **calculated** | Domain cashback amount from % × primary amount (not stored as authority). Blank if 0. **Export only** — not accepted on import |
-| Linked Transaction Id | linked `display_id` | `T-######` of linked row if set |
+| Cashback Percent | `cashback_percent_bp` | Display percent; blank when no rate; `0` for explicit 0%; transfers blank |
+| Cashback Amount | **calculated** | Domain cashback amount from % × primary amount (not stored as authority). Blank when Cashback Percent is blank or on a transfer; an explicit `0` / `0%` exports `0.00`. **Export only** — not accepted on import |
+| Reward Point Value | `reward_point_value_paise` | Snapshot in ₹ display decimals (e.g. `0.25`); blank-free numeric. **Export only** — import stamps the card’s current value |
+| Linked Transaction Id | linked `display_id` | `T-######` of linked row if set; parent rows list children |
+| Linked Parent Id | linked `display_id` | Parent row on a child transaction (`T-######`); blank on parent rows. **Export only** — read on re-import to preserve file-local link direction |
 | Reconciled | `is_reconciled` | `Yes` / `No` |
 | Status | status | e.g. Manual, Excel Import, SMS, Recurring |
+| Recurring Template | template name | Name of the recurring template that posted this row; blank otherwise. **Export only** |
 | SMS Text | `sms_body` | Full SMS body when present; blank otherwise. **Export only** |
 | Attachments | attachment `original_filename`s | **Comma-separated** with space: `receipt.jpg, bill.pdf`. Order = app list order. Blank if none. **Names only** — not file contents. **Export only** |
 | Attachment Size (MB) | sum of `byte_size` | **Total size of all attachments on that transaction**, always in **MB with two decimal places** (e.g. `0.22`, `1.50`) even when the total is only KB/bytes. 1 MB = 1024×1024 bytes. Blank if none. Not per-file sizes; not file contents in the xlsx. **Export only** |
 | Created At | `created_at` | ISO timestamp when row was first saved. **Export only** |
 | Updated At | `updated_at` | ISO timestamp of last edit. **Export only** |
 
-**Import does not apply** any export-only columns (running balances, cashback amount, reconciled, SMS text, attachments metadata, timestamps, transaction id, status, time, etc.).
+**Import does not apply** any export-only columns (running balances, cashback amount, reward point value, recurring template, reconciled, SMS text, attachments metadata, timestamps, transaction id, status, linked parent id, etc.), except that `Transaction Id` + `Linked Parent Id` are read only to resolve same-file links.
 
 #### 14.4.2 Intentionally not on Excel export
 
@@ -1152,11 +1155,10 @@ Exact header strings on export sheet **`Transactions`** (import template uses th
 | Internal UUID (`id`) | Hidden technical key; use **Transaction Id** (`T-######`) |
 | User id | Single-user personal app |
 | Sort key | Internal same-day ordering |
-| Recurring template id | Internal FK; **Status** = Recurring is enough for most CA use |
+| Recurring template id | Internal FK; **Recurring Template** exports the template name (blank for non-recurring rows) |
 | Attachment **file contents** | Excel carries **names + total bytes only**; restore bytes via Attachments zip / Full backup |
 | Per-file byte sizes | Only **total** Attachment Size (MB) per transaction (sum across all files on that row) |
-| Master sort order | Not on master Name rows |
-| Account **color** / internal account UUID | Use **Accounts** sheet **Name** + fields when Include masters is ON |
+| Internal account UUID / account type foreign key | Use **Accounts** sheet **Name** / **Account Type** plus **Color** and **Sort Order** when Include masters is ON; **Account Types** has its own sheet |
 
 Running balances are **recalculated** on export from opening + ordered ledger (not stored columns). Account **Current Balance** on the **Accounts** sheet uses the same engine.
 
@@ -1178,10 +1180,11 @@ Workflow (unchanged product shape from ticket 09; sheet name **`Transactions`**)
 
 | Rule | Detail |
 |------|--------|
-| Sheets | `Categories`, `Subcategories`, `Payment Modes`, `Tags`, `Payees`, `Cashback Rates` — process each present sheet with valid headers. **`Accounts` / `Bill Trackers` / `Recurring` / `Budgets` are ignored** (export-only). |
+| Sheets | `Categories`, `Subcategories`, `Payment Modes`, `Tags`, `Payees`, `Cashback Rates` — process each present sheet with valid headers. **`Accounts` / `Account Types` / `Bill Trackers` / `Recurring` / `Budgets` are ignored** (export-only). Export-only `Sort Order` columns are ignored; Payees `Aliases` is read for newly created payees. |
 | Scope | **Global only.** If a type is **Account-wise** in the app and that sheet has data rows → **fail entire masters import** with clear copy (switch type to Global or use Full backup). Empty/absent sheet for that type is OK. |
-| Identity | Trim leading/trailing spaces; names case-insensitive (same as app). Categories: **Kind + Name**. Subcategories: **Category Kind + Category + Name**. Cashback: percent value. |
+| Identity | Trim leading/trailing spaces; names case-insensitive (same as app). Categories: **Kind + Name**. Subcategories: **Category Kind + Category + Name**. Cashback: percent value (same parsing as transactions: blank invalid, `0` invalid for rates, numeric `0.05` = 5%, text `5` = 5%). Tags cannot contain comma or semicolon (export delimiter). |
 | **Icon** | Separate **`Icon`** column (emoji). **Never** inside the name cell. On **create**, normalize to one grapheme or null (legacy Ionicon keys mapped). Blank → null. **Already exists** → skip row (create-missing; **do not** update icon). Tags & Cashback Rates have **no** Icon column. |
+| **Payees** | Optional `Aliases` column (comma-separated; each 3–80 chars, no comma). On create, aliases are stored with the new payee; invalid or conflicting aliases fail the import. Existing payees are skipped (aliases not updated). |
 | Duplicates | Same identity more than once on a sheet → **keep uniques only** (not a hard error). |
 | Already exists | Skip create (includes system **Others** — no special path beyond “name already exists”). |
 | Other errors | Bad headers, bad Kind, empty name, over cap, invalid percent, subcategory parent missing (not in DB and not on `Categories` in this file), Account-wise data rows, etc. → **import no masters**. |
@@ -1195,24 +1198,25 @@ Workflow (unchanged product shape from ticket 09; sheet name **`Transactions`**)
 
 ### 14.7 Official master sheet headers
 
-Exact sheet names and row-1 headers (template = export masters shape). **`Icon` is always its own column** — never concatenated into `Name`.
+Exact sheet names and row-1 headers (export shape includes export-only `Sort Order`; the import template omits `Sort Order` and export-only sheets). **`Icon` is always its own column** — never concatenated into `Name`.
 
 | Sheet name | Headers | Notes |
 |------------|---------|--------|
-| `Accounts` | `Name`, `Account Type`, `Icon`, `Opening Balance`, `Opening As Of Date`, `Current Balance`, `Credit Limit`, `Billing Cycle Day`, `Payment Grace Period`, `Archived`, `Notes`, `Attachments` | **Export only** (Include masters ON). Not on download template. Import masters ignores. Cards: opening/current = positive outstanding. Archived = `Yes`/`No`. Optional card fields blank when unset. Notes = pad body; Attachments = comma-separated filenames (not file bytes). |
-| `Bill Trackers` | `Name`, `Icon`, `Billing Cycle Day`, `Payment Grace Period`, `Notes`, `Attachments` | **Export only.** Not a ledger account. Cycles / payments not in Excel. |
-| `Categories` | `Name`, `Kind`, `Icon`, `Investment` | Kind: `Income` or `Expense` (case-insensitive). Icon optional emoji. Investment = Yes/No (expense only). |
-| `Subcategories` | `Category Kind`, `Category`, `Name`, `Icon` | Parent = kind + name of a category (DB or same-file Categories sheet) |
-| `Payment Modes` | `Name`, `Icon` | |
-| `Tags` | `Name` | **No icon** in product schema |
-| `Payees` | `Name`, `Icon` | |
-| `Cashback Rates` | `Percent` | Display percent (e.g. `1.5`); **no icon** |
+| `Accounts` | `Name`, `Account Type`, `Icon`, `Opening Balance`, `Opening As Of Date`, `Current Balance`, `Credit Limit`, `Billing Cycle Day`, `Payment Grace Period`, `Minimum Balance`, `Archived`, `Reward Point Value`, `Notes`, `Attachments`, `Sort Order`, `Color` | **Export only** (Include masters ON). Not on download template. Import masters ignores. Cards: opening/current = positive outstanding. Archived = `Yes`/`No`. Optional card fields blank when unset; Minimum Balance for non-cards. Notes = pad body; Attachments = comma-separated filenames (not file bytes). |
+| `Account Types` | `Name`, `Credit Card`, `System`, `Sort Order` | **Export only.** Not on download template. Import masters ignores. Credit Card / System = `Yes`/`No`. |
+| `Bill Trackers` | `Name`, `Icon`, `Billing Cycle Day`, `Payment Grace Period`, `Notes`, `Attachments`, `Sort Order` | **Export only.** Not a ledger account. Cycles / payments not in Excel. |
+| `Categories` | `Name`, `Kind`, `Icon`, `Investment`, `Sort Order` | Kind: `Income` or `Expense` (case-insensitive). Icon optional emoji. Investment = Yes/No (expense only). Sort Order export-only (import accepts older header set). |
+| `Subcategories` | `Category Kind`, `Category`, `Name`, `Icon`, `Sort Order` | Parent = kind + name of a category (DB or same-file Categories sheet). Sort Order export-only. |
+| `Payment Modes` | `Name`, `Icon`, `Sort Order` | Sort Order export-only. |
+| `Tags` | `Name`, `Sort Order` | **No icon** in product schema. Sort Order export-only. Tag names cannot contain comma/semicolon. |
+| `Payees` | `Name`, `Icon`, `Aliases`, `Sort Order` | Sort Order export-only. Import reads optional `Aliases` on create; template shows `Name`, `Icon`, `Aliases`. |
+| `Cashback Rates` | `Percent`, `Sort Order` | Display percent (e.g. `1.5`); **no icon**. Sort Order export-only. |
 | `Recurring` | Name, Active, Type, amounts, accounts, category/sub, mode, tags, payee, remarks, cashback %, Pattern, Schedule, Time, Start/End, Last Posted, Next Due, Skip Dates | **Export only.** Same schedule copy as Settings Recurring list. Not imported. |
 | `Budgets` | `Category`, `Subcategory`, `Role`, `Kind`, `Grain`, `Amount`, `Start Date`, `End Date` | **Export only.** Stored parent + sub-category cards. Role = Parent / Sub-category. Kind = Expense / Income / Investment. Grain = Day / Week / … . Derived leftover cards are not rows. |
 | `Instructions` | free text | Never imported |
 | `Transactions` | §14.8 import headers on import template; §14.4.1 on export | **One sheet name** for both import and export of transactions |
 
-No sort order on importable master Name rows. Export of masters (toggle on) writes Accounts + Bill Trackers + the six importable sheets + Recurring + Budgets; Account-wise types export header-only empty body + inform user. **Template** still has Instructions + six importable masters + Transactions only (no export-only sheets).
+Sort order is export-only on master rows; import requires the original required headers (older sheets without `Sort Order` still pass) and ignores any sort-order cells. Export of masters (toggle on) writes Accounts + Account Types + Bill Trackers + the six importable sheets + Recurring + Budgets; Account-wise types export header-only empty body + inform user. **Template** still has Instructions + six importable masters (Payees includes optional `Aliases`; no `Sort Order`) + Transactions only (no export-only sheets).
 
 There is **no** separate “Export Data” or “Data” sheet in the official product shape — only **`Transactions`**.
 
@@ -1233,18 +1237,22 @@ Exact header strings (stable for template + docs):
 | Category | Income/Expense | Must exist in scope for that account |
 | Subcategory | No | If set, must belong to category |
 | Payment Mode | No | If set, must exist in scope |
-| Tags | No | Comma- or semicolon-separated names (`Tag1, Tag2` preferred on export); all must exist |
-| Payee Payer | No | If set, must exist in scope |
+| Tags | No | Comma- or semicolon-separated names (`Tag1, Tag2` preferred on export); all must exist; stored tag names cannot contain comma or semicolon |
+| Payee Payer | No | If set, must exist in scope; matches by **Name** (not aliases) |
 | Remarks | No | Free text |
-| Cashback Percent | No | 0–100 |
-| Linked Transaction Id | No | `T-######` must exist if set |
+| Cashback Percent | No | Blank = no rate; `0` / `0%` = explicit 0%; Excel numeric `0.05` (5% cell) = 5%; text `"5"` = 5%; max 1000%. Transfers reject any cashback percent |
+| Linked Transaction Id | No | Single `T-######` links to a **Transaction Id** on another row in this sheet (new row) or an existing device T-id; self-links fail; multiple ids (parent export rows) import with no link. A single link must be to another `Transaction Id` in the file when `Linked Parent Id` is absent (the older display id is treated as parent for an exported reciprocal pair) |
+| Linked Parent Id | Export only | Not on import template. When present on an export-shaped sheet it is authoritative for the parent of that row; parent rows ignore their child display list for direction |
 
-**Forbidden on import template / not applied on import:** Reconciled, Balance, Id (UUID), User Id, Money Flow, **Cashback Amount**, Created At, **SMS Text**, **Attachments**, Attachment Size, Display Id / Transaction Id, Status, running balances, Updated At (export-only columns).  
-If an **export** file is re-imported, the sheet is still **`Transactions`**; only §14.8 columns are used; export-only columns are **ignored** (not errors).
+Only the **Date** and **Type** headers are always required to exist on the sheet. Optional and unused type-specific columns may be omitted (treated as blank); rows still enforce the cells their **Type** requires. Numeric amount cells with more than 2 decimals fail (not silently rounded). Duplicate non-empty valid `Transaction Id` values fail validation.
+
+**Forbidden on import template / not applied on import:** Reconciled, Balance, Id (UUID), User Id, Money Flow, **Cashback Amount**, Reward Point Value, Recurring Template, Created At, **SMS Text**, **Attachments**, Attachment Size, Display Id / Transaction Id, Linked Parent Id, Status, running balances, Updated At (export-only columns).  
+If an **export** file is re-imported, the sheet is still **`Transactions`**; only §14.8 columns are used; `Transaction Id` + `Linked Parent Id` are read only to resolve same-file links and direction, and other export-only columns are **ignored** (not errors).
 
 ### 14.9 Dates (transactions)
 
 - Accept Excel real dates and text `YYYY-MM-DD`.  
+- Excel Date cell values are read on their UTC civil day (a date+time cell never shifts to the next day in IST); legacy serial 1–59 respect Excel's 1900 leap-day quirk.  
 - Reject ambiguous text-only regional dates.  
 - Template instructs: format cells as date `YYYY-MM-DD`.  
 
@@ -1266,8 +1274,8 @@ Transaction import row count (rows on **`Transactions`**) > remaining free creat
 | Item | Value |
 |------|--------|
 | Ticket | `.scratch/phase-a/issues/17-excel-masters-import-export.md` |
-| Blocks | Completes remaining UI vs §14 (hub Import masters wizard; hub copy; template parity; IMPLEMENTATION sync) |
-| Already shipped (partial) | Ticket **09** transactions path; export Data columns §14.4.1; Include masters export toggle; multi-sheet template builder; master validate/commit seams |
+| Blocks | None |
+| Already shipped | Ticket **09** transactions path + ticket **17** masters import/export; export Data columns §14.4.1; Include masters export toggle; multi-sheet template builder; master validate/commit |
 | Prototype | `prototype/excel-masters/` |
 | Samples | `docs/samples/ExpenseManager-excel-template-v4.21.xlsx` (legend rows); import-ready twin; in-app Download template = import-ready only |
 

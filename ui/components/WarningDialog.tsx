@@ -18,6 +18,7 @@ import {
   DIALOG_DISMISS_VARIANT,
   confirmPaint,
 } from '@/ui/components/dialogActionPaint';
+import { SwapFadeView } from '@/ui/motion';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 export type WarningDetail = {
@@ -208,6 +209,16 @@ export function WarningDialog(props: WarningDialogProps) {
     </View>
   );
 
+  const swapKey = JSON.stringify([
+    title,
+    message ?? '',
+    details ?? [],
+    typeof footnote === 'string' || typeof footnote === 'number'
+      ? String(footnote)
+      : footnote != null,
+    children != null,
+  ]);
+
   return (
     <CenteredOverlay
       visible={visible}
@@ -218,14 +229,16 @@ export function WarningDialog(props: WarningDialogProps) {
       bodyStyle={warningDialogStyles.body}
       footer={actionRow}
     >
-      <WarningDialogBody
-        title={title}
-        message={message}
-        details={details}
-        footnote={footnote}
-      >
-        {children}
-      </WarningDialogBody>
+      <SwapFadeView swapKey={swapKey} style={warningDialogStyles.alertBody}>
+        <WarningDialogBody
+          title={title}
+          message={message}
+          details={details}
+          footnote={footnote}
+        >
+          {children}
+        </WarningDialogBody>
+      </SwapFadeView>
     </CenteredOverlay>
   );
 }

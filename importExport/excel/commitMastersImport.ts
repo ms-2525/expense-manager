@@ -21,6 +21,7 @@ import {
   withDbTransaction,
 } from '@/storage/local';
 import { nameIdentityKey } from '@/domain/masters';
+import { replacePayeeAliases } from '@/features/smsPayeeAliases/storage/store';
 
 import type { MasterCreateCandidate } from './validateMastersImport';
 
@@ -67,7 +68,15 @@ export async function commitMastersImport(
         await createPaymentMode(db, userId, { name: c.name, icon: c.icon });
         created.paymentModes += 1;
       } else if (c.kind === 'payee') {
-        await createPayee(db, userId, { name: c.name, icon: c.icon });
+        const payee = await createPayee(db, userId, {
+          name: c.name,
+          icon: c.icon,
+        });
+        if (c.aliases.length > 0 && payee?.id) {
+          await replacePayeeAliases(db, userId, payee.id, c.aliases, {
+            alreadyInWrite: true,
+          });
+        }
         created.payees += 1;
       } else if (c.kind === 'tag') {
         await createTag(db, userId, { name: c.name });

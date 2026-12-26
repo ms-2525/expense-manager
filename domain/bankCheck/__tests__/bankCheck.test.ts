@@ -1,17 +1,10 @@
-import {
-  formatMoneyMinor,
-  minorToAmountInput,
-} from '@/domain/money';
+import { formatMoneyMinor } from '@/domain/money';
 
 import { formatIsoForDisplay } from '@/domain/dates';
 
 import {
-  bankCheckAmountDraft,
-  bankCheckBalanceDate,
   bankCheckDateMark,
-  bankCheckEditorDateSeed,
   bankCheckEditorModel,
-  bankCheckKnownAppBalance,
   compareBankBalance,
 } from '../bankCheck';
 
@@ -172,193 +165,55 @@ describe('bankCheckEditorModel', () => {
   });
 });
 
-describe('bankCheckKnownAppBalance', () => {
-  const days = [
-    { checkDate: '2026-08-10', appBalanceMinor: 90_000 },
-    { checkDate: '2026-08-12', appBalanceMinor: -20_000 },
-  ];
-
-  it('returns the figure already loaded for that date', () => {
-    expect(bankCheckKnownAppBalance(days, '2026-08-12')).toBe(-20_000);
-  });
-
-  it('returns null for a date that is not loaded yet', () => {
-    expect(bankCheckKnownAppBalance(days, '2026-08-11')).toBeNull();
-    expect(bankCheckKnownAppBalance([], '2026-08-10')).toBeNull();
-  });
-});
-
-describe('bankCheckEditorDateSeed', () => {
-  const days = [
-    { checkDate: '2026-08-10', amountMinor: 40_000, appBalanceMinor: 90_000 },
-  ];
-  const balances = new Map([['2026-08-15', 70_000]]);
-
-  it('fills the saved bank amount and that date’s app figure on first open', () => {
-    expect(
-      bankCheckEditorDateSeed({
-        dateIso: '2026-08-10',
-        days,
-        balancesByDate: balances,
-        amountDisplayFormat: 'indian',
-      }),
-    ).toEqual({
-      amountText: minorToAmountInput(40_000, 'indian'),
-      appBalanceMinor: 90_000,
-    });
-  });
-
-  it('keeps a blank bank amount and shows the app figure for a new date', () => {
-    expect(
-      bankCheckEditorDateSeed({
-        dateIso: '2026-08-15',
-        days,
-        balancesByDate: balances,
-        amountDisplayFormat: 'indian',
-      }),
-    ).toEqual({ amountText: '', appBalanceMinor: 70_000 });
-  });
-
-  it('does not keep the previous date’s app figure', () => {
-    expect(
-      bankCheckEditorDateSeed({
-        dateIso: '2026-08-20',
-        days,
-        balancesByDate: balances,
-        amountDisplayFormat: 'indian',
-      }).appBalanceMinor,
-    ).toBeNull();
-  });
-
-  it('replaces a typed bank amount with the saved figure for the new date', () => {
-    expect(
-      bankCheckEditorDateSeed({
-        dateIso: '2026-08-10',
-        days,
-        balancesByDate: balances,
-        amountDisplayFormat: 'indian',
-      }).amountText,
-    ).toBe(minorToAmountInput(40_000, 'indian'));
-  });
-
-  it('clears the bank amount when the new date has no saved figure', () => {
-    expect(
-      bankCheckEditorDateSeed({
-        dateIso: '2026-08-15',
-        days,
-        balancesByDate: balances,
-        amountDisplayFormat: 'indian',
-      }).amountText,
-    ).toBe('');
-  });
-});
-
-describe('bankCheckAmountDraft', () => {
-  it('fills an untouched field with the saved amount', () => {
-    expect(
-      bankCheckAmountDraft({
-        amountText: '',
-        amountTouched: false,
-        savedAmountMinor: 150_000,
-        amountDisplayFormat: 'indian',
-      }),
-    ).toBe(minorToAmountInput(150_000, 'indian'));
-  });
-
-  it('keeps a typed amount when the day already has a figure', () => {
-    expect(
-      bankCheckAmountDraft({
-        amountText: '10',
-        amountTouched: true,
-        savedAmountMinor: 150_000,
-        amountDisplayFormat: 'indian',
-      }),
-    ).toBe('10');
-  });
-
-  it('leaves a blank add blank', () => {
-    expect(
-      bankCheckAmountDraft({
-        amountText: '',
-        amountTouched: false,
-        savedAmountMinor: null,
-        amountDisplayFormat: 'indian',
-      }),
-    ).toBe('');
-  });
-});
-
-describe('bankCheckBalanceDate', () => {
+describe('bankCheckDateMark', () => {
   const openingAsOfDate = '2026-08-01';
+  const base = {
+    openingAsOfDate,
+    dateDisplayFormat: 'DD-MM-YYYY' as const,
+  };
 
   it('is the same day when a transaction falls on the bank date', () => {
     expect(
-      bankCheckBalanceDate({
+      bankCheckDateMark({
+        ...base,
         checkDate: '2026-10-10',
         transactionDates: ['2026-10-01', '2026-10-10', '2026-10-20'],
-        openingAsOfDate,
       }),
-    ).toEqual({ relation: 'same' });
-  });
-
-  it('uses the latest transaction on or before a later bank date', () => {
-    expect(
-      bankCheckBalanceDate({
-        checkDate: '2026-10-17',
-        transactionDates: ['2026-10-01', '2026-10-10', '2026-10-20'],
-        openingAsOfDate,
-      }),
-    ).toEqual({ relation: 'lastTransaction', balanceDate: '2026-10-10' });
-  });
-
-  it('is the same day when the bank date is the opening date and nothing is posted', () => {
-    expect(
-      bankCheckBalanceDate({
-        checkDate: openingAsOfDate,
-        transactionDates: [],
-        openingAsOfDate,
-      }),
-    ).toEqual({ relation: 'same' });
-  });
-
-  it('uses the opening date when nothing is posted on or before the bank date', () => {
-    expect(
-      bankCheckBalanceDate({
-        checkDate: '2026-10-17',
-        transactionDates: ['2026-10-20'],
-        openingAsOfDate,
-      }),
-    ).toEqual({ relation: 'opening', balanceDate: openingAsOfDate });
-  });
-});
-
-describe('bankCheckDateMark', () => {
-  it('names a same-day balance with a short mark', () => {
-    expect(
-      bankCheckDateMark({ relation: 'same' }, 'DD-MM-YYYY'),
     ).toEqual({ kind: 'same', text: 'Same date' });
   });
 
   it('names the last transaction in the gold line', () => {
     const shown = formatIsoForDisplay('2026-10-10', 'DD-MM-YYYY');
     expect(
-      bankCheckDateMark(
-        { relation: 'lastTransaction', balanceDate: '2026-10-10' },
-        'DD-MM-YYYY',
-      ),
+      bankCheckDateMark({
+        ...base,
+        checkDate: '2026-10-17',
+        transactionDates: ['2026-10-01', '2026-10-10', '2026-10-20'],
+      }),
     ).toEqual({
       kind: 'earlier',
       text: `App balance is from ${shown}, the last transaction`,
     });
   });
 
+  it('is the same day when the bank date is the opening date and nothing is posted', () => {
+    expect(
+      bankCheckDateMark({
+        ...base,
+        checkDate: openingAsOfDate,
+        transactionDates: [],
+      }),
+    ).toEqual({ kind: 'same', text: 'Same date' });
+  });
+
   it('names the opening balance when no transaction is on or before the bank date', () => {
     const shown = formatIsoForDisplay('2026-08-01', 'DD-MM-YYYY');
     expect(
-      bankCheckDateMark(
-        { relation: 'opening', balanceDate: '2026-08-01' },
-        'DD-MM-YYYY',
-      ),
+      bankCheckDateMark({
+        ...base,
+        checkDate: '2026-10-17',
+        transactionDates: ['2026-10-20'],
+      }),
     ).toEqual({
       kind: 'earlier',
       text: `App balance is from ${shown}, the opening balance`,

@@ -73,7 +73,7 @@ export function AnalysisCalendarChrome({
         <AppPressable
           accessibilityRole="button"
           accessibilityLabel="Previous month"
-          style={styles.navBtn}
+          style={({ pressed }) => [styles.navBtn, pressed && styles.pressed]}
           onPress={onPrev}
           hitSlop={4}
         >
@@ -90,7 +90,7 @@ export function AnalysisCalendarChrome({
         <AppPressable
           accessibilityRole="button"
           accessibilityLabel="Next month"
-          style={styles.navBtn}
+          style={({ pressed }) => [styles.navBtn, pressed && styles.pressed]}
           onPress={onNext}
           hitSlop={4}
         >
@@ -108,7 +108,11 @@ export function AnalysisCalendarChrome({
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
                 accessibilityLabel={`${opt.label} view`}
-                style={[styles.pill, on && styles.pillOn]}
+                style={({ pressed }) => [
+                  styles.pill,
+                  on && styles.pillOn,
+                  pressed && styles.pressed,
+                ]}
                 onPress={() => setView(opt.id)}
               >
                 <Text style={[styles.pillText, on && styles.pillTextOn]}>
@@ -134,10 +138,11 @@ export function AnalysisCalendarChrome({
               accessibilityRole="button"
               accessibilityLabel={`Show ${item.label} transactions for this month`}
               disabled={!onSummaryPress}
-              style={[
+              style={({ pressed }) => [
                 styles.summaryChip,
                 { backgroundColor: item.soft },
                 narrow && styles.summaryChipNarrow,
+                pressed && onSummaryPress && styles.pressed,
               ]}
               onPress={() => onSummaryPress?.(item.key)}
             >
@@ -296,5 +301,8 @@ const styles = StyleSheet.create({
     fontFamily: fonts.semibold,
     fontSize: fontSize.sm,
     textAlign: 'right',
+  },
+  pressed: {
+    opacity: 0.85,
   },
 });

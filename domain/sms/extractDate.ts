@@ -26,11 +26,17 @@ import { parseTimeToHm } from '@/domain/dates/transactionTime';
 
 const PARSE_REF = new Date(2000, 0, 1, 12, 0, 0, 0);
 
+const AMPM = '[AaPp]\\.?\\s*\\.?\\s*[Mm]\\.?';
+
 /** Optional trailing clock time after the date token (space, comma, or semicolon). */
 const TIME_CAPTURE =
   '(?:(?:\\s+|\\s*[,;]\\s*)(' +
-  '\\d{1,2}:\\d{2}\\s*[AaPp]\\.?\\s*\\.?\\s*[Mm]\\.?' +
+  // 12-hour: H:MM[:SS], HHMM, HHMMSS, optional spacing before AM/PM
+  '(?:\\d{1,2}:\\d{2}(?::\\d{2})?|\\d{6}|\\d{3,4})\\s*' +
+  AMPM +
+  // 24-hour: H:MM[:SS], HHMM, HHMMSS
   '|\\d{1,2}:\\d{2}(?::\\d{2})?' +
+  '|\\d{6}|\\d{3,4}' +
   '))?';
 
 type ParsedToken = {

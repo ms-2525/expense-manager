@@ -44,10 +44,15 @@ function createTxnStore(seed: Record<string, Row[]>) {
   let snapshot: Record<string, Row[]> | null = null;
   let inTxn = false;
   let failFkCheck = false;
+  let failForeignKeysOn = false;
+  let profileUpdateChanges = 1;
 
   const db = {
     isInTransactionSync: () => inTxn,
     execAsync: jest.fn(async (sql: string) => {
+      if (sql === 'PRAGMA foreign_keys = ON' && failForeignKeysOn) {
+        throw new Error('pragma on failed');
+      }
       if (sql === 'BEGIN IMMEDIATE') {
         snapshot = cloneStore(store);
         inTxn = true;
@@ -116,12 +121,12 @@ function createTxnStore(seed: Record<string, Row[]>) {
           .filter(Boolean);
         const id = params[params.length - 1];
         const row = (store.user_profile ?? []).find((r) => r.id === id);
-        if (row) {
+        if (row && profileUpdateChanges > 0) {
           cols.forEach((c, i) => {
             row[c] = params[i];
           });
         }
-        return { changes: 1, lastInsertRowId: 0 };
+        return { changes: profileUpdateChanges, lastInsertRowId: 0 };
       }
       if (sql.startsWith('INSERT INTO')) {
         const m = sql.match(/INSERT INTO (\w+) \(([^)]+)\)/);
@@ -145,6 +150,12 @@ function createTxnStore(seed: Record<string, Row[]>) {
     store,
     failNextFkCheck() {
       failFkCheck = true;
+    },
+    failForeignKeysOn() {
+      failForeignKeysOn = true;
+    },
+    setProfileUpdateChanges(changes: number) {
+      profileUpdateChanges = changes;
     },
   };
 }
@@ -202,6 +213,21 @@ function backupFile(
       smsFingerprints: 0,
       smsMappings: 0,
       payeeAliases: 0,
+      cashbackCapRules: 0,
+      bankCheckDays: 0,
+      transactionAttachments: 1,
+      accountNoteAttachments: 0,
+      billTrackerNoteAttachments: 0,
+      smsSyncState: 0,
+      masterScopeSettings: 0,
+      smsAccountKeywords: 0,
+      recurringTemplateTags: 0,
+      transactionTags: 0,
+      billTrackerCycles: 0,
+      billTrackerPayments: 0,
+      billTrackerNotes: 0,
+      cashbackCapRuleRates: 0,
+      cashbackCapPeriodOverrides: 0,
     },
     tables,
   };
@@ -337,5 +363,83 @@ describe('commitRestore transactional stand-in', () => {
     expect(store.transactions).toEqual([
       { id: 'live-txn', user_id: deviceUser, display_id: 'T-000001' },
     ]);
+  });
+
+  it('reports foreignKeysRestored false instead of failing after commit', async () => {
+    const { db, store, failForeignKeysOn } = createTxnStore({
+      user_profile: [profile(deviceUser)],
+      transactions: [
+        { id: 'live-txn', user_id: deviceUser, display_id: 'T-000001' },
+      ],
+    });
+    failForeignKeysOn();
+
+    const result = await commitRestore(
+      db,
+      deviceUser,
+      backupFile({
+        user_profile: [profile('backup-user')],
+        accounts: [{ id: 'acc-1', user_id: 'backup-user' }],
+        transactions: [
+          {
+            id: 'tx-1',
+            user_id: 'backup-user',
+            outflow_account_id: 'acc-1',
+          },
+        ],
+      }),
+    );
+    expect(result.ledgerRestored).toBe(true);
+    expect(result.foreignKeysRestored).toBe(false);
+    expect(store.transactions?.some((r) => r.id === 'tx-1')).toBe(true);
+  });
+
+  it('does not fail the restore when clearAllPaints throws after commit', async () => {
+    const storageLocal = jest.requireMock('@/storage/local') as {
+      clearAllPaints: jest.Mock;
+    };
+    storageLocal.clearAllPaints.mockImplementationOnce(() => {
+      throw new Error('paint boom');
+    });
+    const { db, store } = createTxnStore({
+      user_profile: [profile(deviceUser)],
+    });
+
+    const result = await commitRestore(
+      db,
+      deviceUser,
+      backupFile({
+        user_profile: [profile('backup-user')],
+        accounts: [{ id: 'acc-1', user_id: 'backup-user' }],
+      }),
+    );
+    expect(result.ledgerRestored).toBe(true);
+    expect(store.accounts?.[0]?.id).toBe('acc-1');
+  });
+
+  it('rolls back when the profile update affects no rows', async () => {
+    const { db, store, setProfileUpdateChanges } = createTxnStore({
+      user_profile: [profile(deviceUser)],
+      transactions: [
+        { id: 'live-txn', user_id: deviceUser, display_id: 'T-000001' },
+      ],
+    });
+    setProfileUpdateChanges(0);
+
+    await expect(
+      commitRestore(
+        db,
+        deviceUser,
+        backupFile({
+          user_profile: [profile('backup-user')],
+          accounts: [{ id: 'acc-1', user_id: 'backup-user' }],
+        }),
+      ),
+    ).rejects.toThrow(/profile/i);
+
+    expect(store.transactions).toEqual([
+      { id: 'live-txn', user_id: deviceUser, display_id: 'T-000001' },
+    ]);
+    expect(store.accounts ?? []).toHaveLength(0);
   });
 });

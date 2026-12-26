@@ -48,6 +48,8 @@ describe('focusHostTextInput', () => {
         },
       };
     }) as typeof Keyboard.addListener);
+    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false);
+    jest.spyOn(Keyboard, 'metrics').mockReturnValue(undefined);
   });
 
   afterEach(() => {
@@ -134,6 +136,26 @@ describe('focusHostTextInput', () => {
       expect(input.blur).toHaveBeenCalledTimes(1);
     },
   );
+
+  it('accepts an already-focused field when the keyboard is still open', () => {
+    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
+    const input = makeInput(true);
+    focusHostTextInput(input);
+    expect(input.focus).not.toHaveBeenCalled();
+    expect(input.blur).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(hostImeShowWaitMs * 2);
+    expect(input.blur).not.toHaveBeenCalled();
+  });
+
+  it('moves focus without retrying when the keyboard is already open', () => {
+    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
+    const input = makeInput(false);
+    focusHostTextInput(input);
+    expect(input.focus).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(hostImeShowWaitMs * hostImeMaxAttempts);
+    expect(input.blur).not.toHaveBeenCalled();
+    expect(input.focus).toHaveBeenCalledTimes(1);
+  });
 
   it('blurs then focuses again when the keyboard never shows', () => {
     const input = makeInput(false);

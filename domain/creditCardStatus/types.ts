@@ -11,6 +11,9 @@ export type HubLastStatusKind = 'due_in' | 'overdue' | 'paid';
 /** Detail due-date countdown while payment still pending. */
 export type DaysPendingKind = 'due_in' | 'overdue';
 
+/** Hub/Home warning triangle kind when a last statement still owes ≥ ₹1. */
+export type HubWarningKind = 'due_soon' | 'overdue';
+
 export type CreditCardStatusAccountInput = {
   id: string;
   name: string;

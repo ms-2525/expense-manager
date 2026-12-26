@@ -17,10 +17,17 @@ export {
   clearAttachmentFilesAfterRestore,
   fullBackupAttachmentWipeFailCopy,
 } from './clearAttachmentFiles';
-export { parseBackupFile, validateBackupForRestore } from './parseBackup';
+export {
+  assertBackupFileShape,
+  parseBackupFile,
+  validateBackupForRestore,
+} from './parseBackup';
 export {
   assertBackupReferentialIntegrity,
   findBackupIntegrityProblem,
+  RESTORE_ACCOUNT_TYPE_MESSAGE,
+  RESTORE_DUPLICATE_ATTACHMENT_MESSAGE,
+  RESTORE_FOREIGN_USER_MESSAGE,
   RESTORE_MISSING_PROFILE_MESSAGE,
   RESTORE_ORPHAN_MESSAGE,
   RESTORE_UNSAFE_ATTACHMENT_MESSAGE,
@@ -51,7 +58,13 @@ export {
 } from './tableColumns';
 export {
   BACKUP_TABLE_KEYS,
+  BACKUP_TOO_LARGE_MESSAGE,
   FULL_BACKUP_FORMAT_VERSION,
+  MAX_BACKUP_CELL_CHARS,
+  MAX_BACKUP_FILE_BYTES,
+  MAX_BACKUP_TABLE_ROWS,
+  MIN_RESTORABLE_SCHEMA_VERSION,
+  RESTORE_TOO_OLD_MESSAGE,
   type BackupMasterCounts,
   type BackupTableKey,
   type BackupTableRows,

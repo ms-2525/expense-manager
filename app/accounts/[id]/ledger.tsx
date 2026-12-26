@@ -9,11 +9,11 @@ import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
   FlatList,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
   StyleSheet,
   Text,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
@@ -39,9 +39,13 @@ import { useAccountLedgerData } from '@/ui/accounts/useAccountLedgerData';
 import { DashedFieldButton } from '@/ui/components/DashedFieldButton';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { LedgerPeriodTotalsRow } from '@/ui/components/LedgerPeriodTotalsRow';
-import { LedgerScrollToTop } from '@/ui/components/LedgerScrollToTop';
 import { ReconciledCheckBadge } from '@/ui/components/ReconciledCheckBadge';
 import { Screen } from '@/ui/components/Screen';
+import {
+  SCROLL_TO_TOP_CLEARANCE,
+  SCROLL_TO_TOP_THRESHOLD,
+  ScrollToTopButton,
+} from '@/ui/components/ScrollToTopButton';
 import { stockBalanceAmountDisplay } from '@/ui/presentation';
 import {
   accountPathSegment,
@@ -53,11 +57,10 @@ import {
   fonts,
   fontSize,
   iconSize,
+  layout,
   radii,
   space,
 } from '@/ui/theme/tokens';
-
-const SCROLL_TOP_THRESHOLD = 120;
 
 export default function AccountLedgerMonthsHubScreen() {
   const router = useRouter();
@@ -187,7 +190,7 @@ export default function AccountLedgerMonthsHubScreen() {
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       setShowScrollTop(
-        event.nativeEvent.contentOffset.y > SCROLL_TOP_THRESHOLD,
+        event.nativeEvent.contentOffset.y > SCROLL_TO_TOP_THRESHOLD,
       );
     },
     [],
@@ -294,11 +297,11 @@ export default function AccountLedgerMonthsHubScreen() {
   );
 
   return (
-    <View style={styles.screenRoot}>
-      <Screen
-        edges={['left', 'right', 'bottom']}
-        contentStyle={styles.screenFlex}
-      >
+    <Screen
+      edges={['left', 'right', 'bottom']}
+      contentStyle={styles.screenFlex}
+    >
+      <View style={styles.listFlex}>
         <FlatList
           ref={scrollRef as RefObject<FlatList>}
           style={styles.listFlex}
@@ -307,11 +310,14 @@ export default function AccountLedgerMonthsHubScreen() {
           onScroll={handleScroll}
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
+          overScrollMode="never"
           ListHeaderComponent={monthListHeader}
           contentContainerStyle={
             data.monthSummaries.length === 0
               ? styles.emptyContainer
-              : styles.listPad
+              : showScrollTop
+                ? [styles.listPad, styles.listPadScrollTop]
+                : styles.listPad
           }
           ListEmptyComponent={
             <EmptyState
@@ -391,14 +397,13 @@ export default function AccountLedgerMonthsHubScreen() {
             </View>
           }
         />
-      </Screen>
-      <LedgerScrollToTop visible={showScrollTop} onPress={scrollToTop} />
-    </View>
+        <ScrollToTopButton visible={showScrollTop} onPress={scrollToTop} />
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screenRoot: { flex: 1 },
   screenFlex: { flex: 1 },
   listFlex: { flex: 1 },
   pressed: { opacity: 0.88 },
@@ -453,10 +458,11 @@ const styles = StyleSheet.create({
   bankCheckFooter: {
     marginTop: space[8],
   },
-  listPad: { paddingBottom: space[52] },
+  listPad: { paddingBottom: layout.screenBottomPadding },
+  listPadScrollTop: { paddingBottom: SCROLL_TO_TOP_CLEARANCE },
   emptyContainer: {
     flexGrow: 1,
-    paddingBottom: space[52],
+    paddingBottom: layout.screenBottomPadding,
   },
   monthCard: {
     backgroundColor: colors.surface,

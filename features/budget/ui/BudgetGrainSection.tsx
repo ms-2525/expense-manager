@@ -3,17 +3,16 @@
  * open well is recessed (`budgetGrainPaint`) so `groupCardBox` cards lift.
  * Do not fill the well with `surfaceAlt`.
  */
-import { Ionicons } from '@expo/vector-icons';
 import { type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
 import { Subtext } from '@/ui/components/Subtext';
+import { DisclosureChevron, MotionView } from '@/ui/motion';
 import {
   colors,
   fonts,
   fontSize,
-  iconSize,
   radii,
   space,
   textStyles,
@@ -88,11 +87,7 @@ export function BudgetGrainSection({
             collapsed ? styles.headHitCollapsed : styles.headHitOpen,
           ]}
         >
-          <Ionicons
-            name={collapsed ? 'chevron-forward' : 'chevron-down'}
-            size={iconSize.chevron}
-            color={colors.textMuted}
-          />
+          <DisclosureChevron open={!collapsed} color={colors.textMuted} />
           <Text style={styles.name}>{title}</Text>
           {showCounts ? (
             <View style={styles.pills}>
@@ -121,7 +116,7 @@ export function BudgetGrainSection({
         ) : null}
       </View>
       {collapsed ? null : (
-        <View style={budgetGroupPanelStyles.body}>
+        <MotionView style={budgetGroupPanelStyles.body}>
           {empty ? (
             <Subtext style={styles.empty}>
               No {title.toLowerCase()} budgets on this tab.
@@ -129,7 +124,7 @@ export function BudgetGrainSection({
           ) : (
             children
           )}
-        </View>
+        </MotionView>
       )}
     </View>
   );

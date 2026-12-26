@@ -102,9 +102,11 @@ export function TimeField({
 }: TimeFieldProps) {
   const is12h = timeDisplayFormat === '12h';
   const [open, setOpen] = useState(false);
-  /** Sheet-only type box (closed field is display-only). */
-  const [sheetText, setSheetText] = useState('');
-  const [sheetError, setSheetError] = useState<string | null>(null);
+  /** Seed + remount key for the isolated sheet type box. */
+  const [sheetSeedText, setSheetSeedText] = useState('');
+  const [sheetKey, setSheetKey] = useState(0);
+  /** Bumps only when wheels change so typing is never overwritten. */
+  const [wheelSyncVersion, setWheelSyncVersion] = useState(0);
   /** Internal pick state always 24h hour 0–23. */
   const [pickHour, setPickHour] = useState(12);
   const [pickMinute, setPickMinute] = useState(0);
@@ -128,16 +130,16 @@ export function TimeField({
     if (!editable) return;
     if (valueHm) {
       syncWheelsFromHm(valueHm);
-      setSheetText(formatHmForDisplay(valueHm, timeDisplayFormat));
+      setSheetSeedText(formatHmForDisplay(valueHm, timeDisplayFormat));
     } else {
       const now = hmToParts(nowLocalTimeHm());
       setPickHour(now.hour);
       setPickMinute(now.minute);
-      setSheetText(
+      setSheetSeedText(
         formatHmForDisplay(partsToHm(now.hour, now.minute), timeDisplayFormat),
       );
     }
-    setSheetError(null);
+    setSheetKey((k) => k + 1);
     setOpen(true);
   }, [editable, valueHm, timeDisplayFormat]);
 
@@ -151,68 +153,50 @@ export function TimeField({
 
   function cancelPicker() {
     setOpen(false);
-    setSheetError(null);
     onDismissWithoutSelection?.();
   }
 
   function applyPicked() {
     const hm = partsToHm(pickHour, pickMinute);
     onChangeHm(hm);
-    setSheetError(null);
     setOpen(false);
   }
 
   function clearTime() {
     onChangeHm(null);
-    setSheetError(null);
     setOpen(false);
   }
 
   function setNow() {
     const hm = nowLocalTimeHm();
     onChangeHm(hm);
-    setSheetError(null);
     setOpen(false);
   }
 
-  function onSheetTextChange(next: string) {
-    setSheetText(next);
-    setSheetError(null);
-    const trimmed = next.trim();
-    if (!trimmed) return;
-    try {
-      const hm = parseTimeToHm(trimmed);
-      if (!hm) return;
-      const parts = hmToParts(hm);
-      setPickHour(parts.hour);
-      setPickMinute(parts.minute);
-    } catch {
-      // Incomplete while typing.
-    }
-  }
+  const onTypedHighlight = useCallback((hm: string) => {
+    const parts = hmToParts(hm);
+    setPickHour(parts.hour);
+    setPickMinute(parts.minute);
+  }, []);
 
-  /** Keep type box in sync when wheels change. */
-  const selectHour = useCallback(
-    (h: number) => {
-      setPickHour(h);
-      setSheetText(
-        formatHmForDisplay(partsToHm(h, pickMinute), timeDisplayFormat),
-      );
-      setSheetError(null);
+  const onTypedCommit = useCallback(
+    (hm: string | null) => {
+      onChangeHm(hm);
+      setOpen(false);
     },
-    [pickMinute, timeDisplayFormat],
+    [onChangeHm],
   );
 
-  const selectMinute = useCallback(
-    (m: number) => {
-      setPickMinute(m);
-      setSheetText(
-        formatHmForDisplay(partsToHm(pickHour, m), timeDisplayFormat),
-      );
-      setSheetError(null);
-    },
-    [pickHour, timeDisplayFormat],
-  );
+  /** Keep type box in sync when wheels change (never while typing). */
+  const selectHour = useCallback((h: number) => {
+    setPickHour(h);
+    setWheelSyncVersion((v) => v + 1);
+  }, []);
+
+  const selectMinute = useCallback((m: number) => {
+    setPickMinute(m);
+    setWheelSyncVersion((v) => v + 1);
+  }, []);
 
   const { hour12: pickHour12, period: pickPeriod } = hour24To12(pickHour);
 
@@ -236,41 +220,6 @@ export function TimeField({
     },
     [selectPeriod],
   );
-
-  /** Keyboard Done: valid time → commit; empty allowed (optional field). */
-  function commitSheetText() {
-    const trimmed = sheetText.trim();
-    if (!trimmed) {
-      if (required) {
-        setSheetError('Time is required.');
-        return;
-      }
-      onChangeHm(null);
-      setOpen(false);
-      setSheetError(null);
-      return;
-    }
-    try {
-      const hm = parseTimeToHm(trimmed);
-      if (!hm) {
-        onChangeHm(null);
-        setOpen(false);
-        setSheetError(null);
-        return;
-      }
-      onChangeHm(hm);
-      setOpen(false);
-      setSheetError(null);
-    } catch (e) {
-      setSheetError(
-        e instanceof DateFormatError
-          ? e.message
-          : is12h
-            ? 'Use h:mm AM/PM (e.g. 2:30 PM).'
-            : 'Use HH:mm (24-hour).',
-      );
-    }
-  }
 
   const hour24Data = useMemo(() => HOURS_24, []);
   const hour12Data = useMemo(() => HOURS_12, []);
@@ -339,15 +288,20 @@ export function TimeField({
           />
         </View>
 
-        <PickerSheetTypeField
-          value={sheetText}
-          onChangeText={onSheetTextChange}
-          onSubmitEditing={commitSheetText}
+        <TimeSheetTypeBox
+          key={sheetKey}
+          seedText={sheetSeedText}
+          pickedText={formatHmForDisplay(
+            partsToHm(pickHour, pickMinute),
+            timeDisplayFormat,
+          )}
+          wheelSyncVersion={wheelSyncVersion}
           placeholder={placeholder}
-          error={sheetError}
+          is12h={is12h}
+          required={required}
           accessibilityLabel={`${label} text entry`}
-          autoCapitalize="none"
-          keyboardType="numbers-and-punctuation"
+          onHighlightHm={onTypedHighlight}
+          onCommitHm={onTypedCommit}
         />
 
         <View style={[pickerSheetStyles.body, pickerSheetStyles.pickerRow]}>
@@ -410,5 +364,91 @@ export function TimeField({
         </View>
       </CenteredOverlay>
     </View>
+  );
+}
+
+/**
+ * Owns the sheet type-box text locally so keystrokes do not re-render the
+ * wheels; wheel changes sync back through `wheelSyncVersion`.
+ */
+function TimeSheetTypeBox({
+  seedText,
+  pickedText,
+  wheelSyncVersion,
+  placeholder,
+  is12h,
+  required,
+  accessibilityLabel,
+  onHighlightHm,
+  onCommitHm,
+}: {
+  seedText: string;
+  pickedText: string;
+  wheelSyncVersion: number;
+  placeholder: string;
+  is12h: boolean;
+  required: boolean;
+  accessibilityLabel: string;
+  onHighlightHm: (hm: string) => void;
+  onCommitHm: (hm: string | null) => void;
+}) {
+  const [text, setText] = useState(seedText);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setText(pickedText);
+    setError(null);
+    // Only wheel changes sync back; typed highlights must keep the typed text.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wheelSyncVersion]);
+
+  function onChangeText(next: string) {
+    setText(next);
+    setError(null);
+    const trimmed = next.trim();
+    if (!trimmed) return;
+    try {
+      const hm = parseTimeToHm(trimmed);
+      if (hm) onHighlightHm(hm);
+    } catch {
+      // Incomplete while typing.
+    }
+  }
+
+  function commitSheetText() {
+    const trimmed = text.trim();
+    if (!trimmed) {
+      if (required) {
+        setError('Time is required.');
+        return;
+      }
+      onCommitHm(null);
+      return;
+    }
+    try {
+      const hm = parseTimeToHm(trimmed);
+      onCommitHm(hm ?? null);
+    } catch (e) {
+      setError(
+        e instanceof DateFormatError
+          ? e.message
+          : is12h
+            ? 'Use h:mm AM/PM (e.g. 2:30 PM).'
+            : 'Use HH:mm (24-hour).',
+      );
+    }
+  }
+
+  return (
+    <PickerSheetTypeField
+      value={text}
+      onChangeText={onChangeText}
+      onSubmitEditing={commitSheetText}
+      placeholder={placeholder}
+      error={error}
+      accessibilityLabel={accessibilityLabel}
+      autoCapitalize="none"
+      keyboardType="numbers-and-punctuation"
+    />
   );
 }

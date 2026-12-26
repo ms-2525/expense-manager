@@ -11,7 +11,6 @@ import {
 import {
   assertIntegerMinor,
   formatMoneyMinor,
-  minorToAmountInput,
   parseAmountToMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
@@ -66,59 +65,44 @@ export function bankCheckStartsOnMessage(openingDateShown: string): string {
   return `This account starts on ${openingDateShown}.`;
 }
 
-/**
- * Which day the app figure on a bank-check card belongs to.
- * Same day when a transaction falls on the bank date, or when the bank date
- * is the opening date and nothing has been posted yet. Otherwise the latest
- * transaction on or before the bank date, or the opening date when there is
- * none.
- */
-export type BankCheckBalanceDate =
-  | { relation: 'same' }
-  | { relation: 'lastTransaction'; balanceDate: string }
-  | { relation: 'opening'; balanceDate: string };
-
-export function bankCheckBalanceDate(args: {
-  checkDate: string;
-  transactionDates: readonly string[];
-  openingAsOfDate: string;
-}): BankCheckBalanceDate {
-  let latest: string | undefined;
-  for (const date of args.transactionDates) {
-    if (date <= args.checkDate && (latest === undefined || date > latest)) {
-      latest = date;
-    }
-  }
-  if (latest === args.checkDate) return { relation: 'same' };
-  if (latest !== undefined) {
-    return { relation: 'lastTransaction', balanceDate: latest };
-  }
-  if (args.openingAsOfDate === args.checkDate) return { relation: 'same' };
-  return { relation: 'opening', balanceDate: args.openingAsOfDate };
-}
-
 export type BankCheckDateMark = {
   /** `same` is a small mark. `earlier` is the gold line under the bank date. */
   kind: 'same' | 'earlier';
   text: string;
 };
 
-/** Words for the date mark. The card does not build this sentence. */
-export function bankCheckDateMark(
-  balanceDate: BankCheckBalanceDate,
-  dateDisplayFormat: DateDisplayFormat,
-): BankCheckDateMark {
-  if (balanceDate.relation === 'same') {
+/**
+ * Which day the app figure on a bank-check card belongs to, as card words.
+ * Same date when a transaction falls on the bank date, or when the bank date
+ * is the opening date and nothing has been posted yet. Otherwise the latest
+ * transaction on or before the bank date, or the opening date when there is
+ * none.
+ */
+export function bankCheckDateMark(args: {
+  checkDate: string;
+  transactionDates: readonly string[];
+  openingAsOfDate: string;
+  dateDisplayFormat: DateDisplayFormat;
+}): BankCheckDateMark {
+  let latest: string | undefined;
+  for (const date of args.transactionDates) {
+    if (date <= args.checkDate && (latest === undefined || date > latest)) {
+      latest = date;
+    }
+  }
+  if (
+    latest === args.checkDate ||
+    (latest === undefined && args.openingAsOfDate === args.checkDate)
+  ) {
     return { kind: 'same', text: 'Same date' };
   }
+  const balanceDate = latest ?? args.openingAsOfDate;
   const shown = formatIsoForDisplay(
-    balanceDate.balanceDate,
-    dateDisplayFormat,
+    balanceDate,
+    args.dateDisplayFormat,
   );
   const source =
-    balanceDate.relation === 'lastTransaction'
-      ? 'the last transaction'
-      : 'the opening balance';
+    latest === undefined ? 'the opening balance' : 'the last transaction';
   return {
     kind: 'earlier',
     text: `App balance is from ${shown}, ${source}`,
@@ -132,17 +116,6 @@ export type BankCheckExistingFigure = {
   /** Second line. */
   updateLine: string;
 };
-
-/** Two centered lines when this date already has a saved figure. */
-export function bankCheckExistingFigure(
-  amountMinor: number,
-): BankCheckExistingFigure {
-  return {
-    lead: 'This day already has a figure of',
-    amountMinor,
-    updateLine: 'Save updates it.',
-  };
-}
 
 export type BankCheckEditorModel = {
   saveDisabled: boolean;
@@ -183,10 +156,14 @@ export function bankCheckEditorModel(args: {
     }
   }
 
-  const existingFigure =
+  const existingFigure: BankCheckExistingFigure | null =
     args.savedAmountMinor == null
       ? null
-      : bankCheckExistingFigure(args.savedAmountMinor);
+      : {
+          lead: 'This day already has a figure of',
+          amountMinor: args.savedAmountMinor,
+          updateLine: 'Save updates it.',
+        };
 
   let previewLabel: string | null = null;
   let previewKind: BankCheckKind | null = null;
@@ -210,58 +187,4 @@ export function bankCheckEditorModel(args: {
     previewLabel,
     previewKind,
   };
-}
-
-/**
- * App figure already loaded for this date.
- * Unknown dates return null so the popup does not keep another day's amount.
- */
-export function bankCheckKnownAppBalance(
-  days: readonly { checkDate: string; appBalanceMinor: number }[],
-  dateIso: string,
-): number | null {
-  const day = days.find((row) => row.checkDate === dateIso);
-  return day ? day.appBalanceMinor : null;
-}
-
-/**
- * What Add / a date change puts in the popup.
- * The bank amount becomes that date's saved figure, or blank when the date
- * has none. A typed figure does not carry over. The App figure is the
- * balance already known for that date, never another day's.
- */
-export function bankCheckEditorDateSeed(args: {
-  dateIso: string;
-  days: readonly {
-    checkDate: string;
-    amountMinor: number;
-    appBalanceMinor: number;
-  }[];
-  balancesByDate: ReadonlyMap<string, number>;
-  amountDisplayFormat: AmountDisplayFormat;
-}): { amountText: string; appBalanceMinor: number | null } {
-  const saved =
-    args.days.find((day) => day.checkDate === args.dateIso) ?? null;
-  return {
-    amountText:
-      saved == null
-        ? ''
-        : minorToAmountInput(saved.amountMinor, args.amountDisplayFormat),
-    appBalanceMinor:
-      args.balancesByDate.get(args.dateIso) ??
-      bankCheckKnownAppBalance(args.days, args.dateIso),
-  };
-}
-
-/** Untouched add/edit keeps the saved figure in the amount field. */
-export function bankCheckAmountDraft(args: {
-  amountText: string;
-  amountTouched: boolean;
-  savedAmountMinor: number | null;
-  amountDisplayFormat: AmountDisplayFormat;
-}): string {
-  if (args.amountTouched || args.savedAmountMinor == null) {
-    return args.amountText;
-  }
-  return minorToAmountInput(args.savedAmountMinor, args.amountDisplayFormat);
 }

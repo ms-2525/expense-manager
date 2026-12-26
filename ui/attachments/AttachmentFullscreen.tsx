@@ -4,7 +4,7 @@
  * Photos: top-bar Open icon + floating − 100% + (tap % to reset). Pinch still works.
  * PDF/other: Preview not available + Open/Share. Missing: text hint only.
  *
- * Motion: global `screenFadeMotion` via useOverlayMount (same as full-screen tools).
+ * Motion: `useModalShowFade` via useOverlayMount (same as full-screen tools).
  * Modal animationType="none"; portals to OverlayHost (Fabric-safe).
  */
 
@@ -44,8 +44,8 @@ import type { AttachmentRenameTarget } from '@/ui/attachments/useAttachmentRenam
 import { AppPressable } from '@/ui/components/AppPressable';
 import { Button } from '@/ui/components/Button';
 import {
-  screenFadeMotion,
   useHideOverlayForSystemScreen,
+  useModalShowFade,
   useOverlayMount,
 } from '@/ui/motion';
 import { OverlayPortal } from '@/ui/overlay/OverlayHost';
@@ -122,8 +122,8 @@ export function AttachmentFullscreen({
   }
   const displayItem = retainedItemRef.current;
 
-  const { mounted, showContent } = useOverlayMount(visible);
-  const fadeMotion = screenFadeMotion();
+  const { mounted } = useOverlayMount(visible);
+  const { onShow, animatedStyle } = useModalShowFade(visible);
 
   useAnimatedReaction(
     () => Math.round(scaleSv.value * 100),
@@ -169,6 +169,7 @@ export function AttachmentFullscreen({
         animationType="none"
         statusBarTranslucent
         presentationStyle="fullScreen"
+        onShow={onShow}
         onRequestClose={onClose}
       >
         {/*
@@ -176,14 +177,12 @@ export function AttachmentFullscreen({
           pinch-zoom) needs its own root inside Modal or taps feel dead.
         */}
         <GestureHandlerRootView style={styles.ghRoot}>
-        {showContent ? (
           <Animated.View
             collapsable={false}
-            entering={fadeMotion.entering}
-            exiting={fadeMotion.exiting}
             style={[
               styles.root,
               { paddingTop: insets.top, paddingBottom: insets.bottom },
+              animatedStyle,
             ]}
           >
             <View style={styles.topBar}>
@@ -391,7 +390,6 @@ export function AttachmentFullscreen({
               )}
             </View>
           </Animated.View>
-        ) : null}
         </GestureHandlerRootView>
       </Modal>
     </OverlayPortal>

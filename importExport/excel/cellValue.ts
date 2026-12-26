@@ -78,6 +78,12 @@ export function cellToMinorAmount(value: unknown, column: string): number {
       if (!Number.isFinite(v)) {
         throw new MoneyFormatError(`${column} must be a number.`);
       }
+      // Reject >2 decimals instead of silently rounding float noise away.
+      const rounded = Number(v.toFixed(2));
+      const tolerance = Math.max(1e-9, Math.abs(v) * 1e-12);
+      if (Math.abs(v - rounded) > tolerance) {
+        throw new Error(`${column} must be a number with up to 2 decimals.`);
+      }
       // Same 2-dp string path as typed amounts — do not `* 100` a binary float.
       return displayToMinor(v.toFixed(2));
     }
@@ -103,8 +109,9 @@ export function cellToCashbackBp(value: unknown): number | null {
   const v = unwrapCellValue(value);
   if (v == null || v === '') return null;
   if (typeof v === 'number' && Number.isFinite(v)) {
-    // Excel percent format stores 5% as 0.05. Keep 0 as explicit 0%.
-    const percent = v > 0 && v < 1 ? v * 100 : v;
+    // Excel percent format stores 5% as 0.05; drop binary-float noise
+    // (0.029 * 100 = 2.9000000000000004) before string parsing.
+    const percent = v > 0 && v < 1 ? Number((v * 100).toPrecision(12)) : v;
     return parseOptionalPercentToBp(String(percent));
   }
   if (typeof v === 'string') {

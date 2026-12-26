@@ -155,6 +155,7 @@ export default function SettingsScreen() {
         style={styles.flex}
         contentContainerStyle={{ paddingBottom: tabBarScrollPad }}
         showsVerticalScrollIndicator={false}
+        overScrollMode="never"
         removeClippedSubviews={false}
       >
         {loadError ? <Text style={styles.error}>{loadError}</Text> : null}

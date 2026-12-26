@@ -17,12 +17,8 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 
-// The real gate is a 480ms timer; the mocked field does not need it, and a
-// pending timer would land after teardown.
-jest.mock('@/ui/components/overlaySheetReady', () => ({
-  useOverlayFieldReady: () => true,
-}));
-
+// The mocked field does not need the overlay-ready gate, and a pending timer
+// would land after teardown.
 jest.mock('@/ui/components/CenteredOverlay', () => {
   const { View } = require('react-native');
   return {

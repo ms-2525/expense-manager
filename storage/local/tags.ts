@@ -7,12 +7,15 @@
 import { z } from 'zod';
 
 import type { SortDirection } from '@/domain/listOrder';
-import { tagNameForStorage } from '@/domain/tags';
+import {
+  TAG_NAME_SEPARATOR_ERROR,
+  tagNameForStorage,
+  tagNameHasSeparator,
+} from '@/domain/tags';
 
 import { runDbWrite, withDbTransaction, type AppDatabase } from './dbWrite';
 import {
   createSimpleMasterApi,
-  nameInputSchema,
   type MasterListOpts,
   type SimpleMasterEntityBase,
 } from './simpleMasters';
@@ -21,7 +24,18 @@ export type Tag = SimpleMasterEntityBase;
 
 /** Persist bare name only — `#` is UI display, never stored. */
 export const tagInputSchema = z.object({
-  name: nameInputSchema(40).transform(tagNameForStorage),
+  name: z
+    .string()
+    .transform(tagNameForStorage)
+    .pipe(
+      z
+        .string()
+        .min(1, 'Name is required')
+        .max(40, 'Name is too long')
+        .refine((n) => !tagNameHasSeparator(n), {
+          message: TAG_NAME_SEPARATOR_ERROR,
+        }),
+    ),
 });
 
 export type TagInput = z.infer<typeof tagInputSchema>;

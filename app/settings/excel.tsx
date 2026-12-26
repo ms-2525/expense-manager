@@ -116,7 +116,7 @@ export default function ExcelHubScreen() {
           Import or export <Text style={styles.introEm}>transactions</Text> and{' '}
           <Text style={styles.introEm}>global masters</Text>. Download the
           multi-sheet template (top right) for official columns, including a
-          separate Icon column on masters.
+          separate Icon column on masters (and optional Payee aliases).
         </Text>
 
         <View style={styles.cards}>
@@ -134,7 +134,7 @@ export default function ExcelHubScreen() {
             accessibilityLabel="Import masters"
             icon="list-outline"
             title="Import masters"
-            detail="Create-missing categories, subcategories, modes, tags, payees, and cashback rates. Existing names are skipped; Icon applies on create only."
+            detail="Create-missing categories, subcategories, modes, tags, payees (with optional aliases), and cashback rates. Existing names are skipped; Icon applies on create only."
             meta={`Global only · max ${MAX_MASTER_SHEET_ROWS} rows per sheet`}
             tone="masters"
             onPress={() =>
@@ -146,7 +146,7 @@ export default function ExcelHubScreen() {
             accessibilityLabel="Export"
             icon="share-outline"
             title="Export"
-            detail="See account-wise counts, optionally include accounts, bill trackers, recurring, budgets, and master sheets, then share the .xlsx. Always every transaction."
+            detail="See account-wise counts, optionally include accounts, account types, bill trackers, recurring, budgets, and master sheets, then share the .xlsx. Always every transaction."
             meta="All rows · Include masters off by default"
             tone="export"
             onPress={() => router.push('/settings/excel-export' as Href)}
@@ -161,7 +161,7 @@ export default function ExcelHubScreen() {
 const styles = StyleSheet.create({
   pad: {
     paddingTop: space[8],
-    paddingBottom: space[32],
+    paddingBottom: layout.screenBottomPadding,
   },
   hdrBtn: {
     justifyContent: 'center',

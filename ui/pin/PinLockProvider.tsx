@@ -7,7 +7,7 @@
  * up until then; a thrown hash read stays locked. Modal has its own
  * GestureHandlerRootView (PIN keys are AppPressable).
  *
- * Motion: global `screenFadeMotion` via useOverlayMount (same as full-screen tools).
+ * Motion: `useModalShowFade` via useOverlayMount (same as full-screen tools).
  * Modal animationType="none"; portals to OverlayHost (Fabric-safe).
  */
 
@@ -49,7 +49,7 @@ import {
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { WarningDialog } from '@/ui/components/WarningDialog';
-import { screenFadeMotion, useOverlayMount } from '@/ui/motion';
+import { useModalShowFade, useOverlayMount } from '@/ui/motion';
 import { OverlayPortal } from '@/ui/overlay/OverlayHost';
 import { PinKeypad } from '@/ui/pin/PinKeypad';
 import { APP_NAME } from '@/ui/branding';
@@ -268,8 +268,9 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
     [pinEnabled, refreshPinStatus, markSessionUnlocked],
   );
 
-  const { mounted, showContent } = useOverlayMount(locked);
-  const fadeMotion = screenFadeMotion();
+  const { mounted } = useOverlayMount(locked);
+  const { onShow, animatedStyle } = useModalShowFade(locked);
+  const showLockChrome = showKeypad || !locked;
 
   return (
     <PinLockContext.Provider value={value}>
@@ -282,6 +283,7 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
             animationType="none"
             statusBarTranslucent
             presentationStyle="fullScreen"
+            onShow={onShow}
             onRequestClose={() => {
               /* Block Android back while locked */
             }}
@@ -291,20 +293,18 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
               keys) needs its own root inside Modal or taps feel dead.
             */}
             <GestureHandlerRootView style={styles.ghRoot}>
-            {showContent ? (
               <Animated.View
                 collapsable={false}
-                entering={fadeMotion.entering}
-                exiting={fadeMotion.exiting}
                 style={[
                   styles.lockRoot,
                   {
                     paddingTop: insets.top + space[12],
                     paddingBottom: insets.bottom + space[12],
                   },
+                  animatedStyle,
                 ]}
               >
-                {showKeypad ? (
+                {showLockChrome ? (
                   <>
                     <Text style={styles.eyebrow}>{APP_NAME}</Text>
                     <Text style={styles.title}>App PIN</Text>
@@ -324,7 +324,6 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
                   </>
                 ) : null}
               </Animated.View>
-            ) : null}
 
             {/* Nested confirms portal via CenteredOverlay; keep mounted with shell. */}
             <WarningDialog

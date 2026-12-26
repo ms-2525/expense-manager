@@ -8,6 +8,7 @@
  */
 
 import { type ReactNode } from 'react';
+import { type StyleProp, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { fadeSceneMotion } from '@/ui/motion/presets';
@@ -17,9 +18,10 @@ type MotionViewProps = {
   children: ReactNode;
   /** Stagger index for sequential reveals (capped). Prefer 0. */
   index?: number;
+  style?: StyleProp<ViewStyle>;
 };
 
-export function MotionView({ children, index = 0 }: MotionViewProps) {
+export function MotionView({ children, index = 0, style }: MotionViewProps) {
   const delay = Math.min(index, motionStagger.maxItems) * motionStagger.item;
   const entering =
     delay > 0
@@ -27,7 +29,7 @@ export function MotionView({ children, index = 0 }: MotionViewProps) {
       : fadeSceneMotion().entering;
 
   return (
-    <Animated.View entering={entering}>
+    <Animated.View entering={entering} style={style}>
       {children}
     </Animated.View>
   );

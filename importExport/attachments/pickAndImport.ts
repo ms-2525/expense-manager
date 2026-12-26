@@ -76,7 +76,7 @@ export async function pickAndImportAttachmentsZip(
   if (loaded.plan.outcome === 'reject_all') {
     throw new Error(
       attachmentsZipNoMatchMessage({
-        zipFileCount: loaded.manifest.files.length,
+        zipFileCount: loaded.zipFileCount,
         recordCount: existingRecords.length,
       }),
     );
@@ -96,6 +96,9 @@ export async function pickAndImportAttachmentsZip(
     if (!ok) return { status: 'cancelled' };
   }
 
-  const result = await importLoadedAttachmentsZip(loaded, existingRecords);
+  const result = await importLoadedAttachmentsZip(loaded, existingRecords, {
+    db,
+    userId,
+  });
   return { status: 'imported', ...result };
 }

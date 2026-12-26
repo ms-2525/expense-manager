@@ -30,6 +30,7 @@ import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import {
+  layout,
   radii,
   space,
 } from '@/ui/theme/tokens';
@@ -293,7 +294,7 @@ const styles = StyleSheet.create({
   },
   list: {
     gap: space[10],
-    paddingBottom: space[24],
+    paddingBottom: layout.screenBottomPadding,
   },
   card: {
     paddingVertical: space[10],

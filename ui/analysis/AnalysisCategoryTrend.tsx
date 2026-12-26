@@ -67,7 +67,7 @@ export function AnalysisCategoryTrend({ points, subtitle, color }: Props) {
             </View>
             <ScrollView
               horizontal
-              showsHorizontalScrollIndicator
+              showsHorizontalScrollIndicator={false}
               nestedScrollEnabled
               contentContainerStyle={{ width: contentWidth }}
             >

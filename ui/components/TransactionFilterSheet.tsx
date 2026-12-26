@@ -18,9 +18,12 @@ import type { DateDisplayFormat } from '@/domain/dates';
 import { filterMastersForScope, type MasterScope } from '@/domain/masters';
 import { formatPercentLabel, parseAmountToMinor, type AmountDisplayFormat, minorToAmountInput } from '@/domain/money';
 import {
+  allTransactionSearchFields,
   emptyCashbackSearchFilter,
   emptyTransactionSearchFilters,
+  hasCustomTransactionSearchFields,
   pickSearchAccountIds,
+  toggleTransactionSearchField,
   pruneSubcategoryIdsForCategories,
   type AttachmentPresenceFilter,
   type CashbackSearchFilter,
@@ -62,6 +65,7 @@ import {
   ATTACHMENT_FILTER_OPTIONS,
   LINK_FILTER_OPTIONS,
   RECONCILED_FILTER_OPTIONS,
+  SEARCH_FIELD_OPTIONS,
   STATUS_FILTER_OPTIONS,
   TYPE_FILTER_OPTIONS,
   groupFilterChipsByFlow,
@@ -346,6 +350,7 @@ export function TransactionFilterSheet({
     setSessionOpen(visible);
     if (visible) {
       setDraft(applied);
+      setOptionQuery('');
       setMinText(
         applied.minAmountMinor != null
           ? minorToAmountInput(applied.minAmountMinor, amountDisplayFormat)
@@ -458,7 +463,7 @@ export function TransactionFilterSheet({
   useEffect(() => {
     if (visible) return;
     setCalcField(null);
-    setOptionQuery('');
+    // Keep optionQuery through the exit fade; it clears on the next open.
     setJumpOpen(false);
     setHighlightSectionId(null);
     pendingScrollIdRef.current = null;
@@ -658,6 +663,34 @@ export function TransactionFilterSheet({
           </View>
         </View>
       </View>
+
+      <FilterSheetBlock
+        sectionId="searchFields"
+        title="Search fields"
+        hasValue={hasCustomTransactionSearchFields(draft.searchFields)}
+        onClear={() => patch({ searchFields: allTransactionSearchFields() })}
+        highlighted={highlightSectionId === 'searchFields'}
+        showDivider
+        onMeasureY={onMeasureY}
+      >
+        <View style={styles.chipRow}>
+          {SEARCH_FIELD_OPTIONS.map((opt) => (
+            <Chip
+              key={opt.id}
+              label={opt.label}
+              selected={draft.searchFields.includes(opt.id)}
+              onPress={() =>
+                patch({
+                  searchFields: toggleTransactionSearchField(
+                    draft.searchFields,
+                    opt.id,
+                  ),
+                })
+              }
+            />
+          ))}
+        </View>
+      </FilterSheetBlock>
 
       <FilterSheetBlock
         sectionId="types"

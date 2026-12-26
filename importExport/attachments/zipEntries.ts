@@ -6,7 +6,6 @@
 import type JSZip from 'jszip';
 
 import {
-  isSafeAttachmentId,
   normalizeAttachmentMatchId,
   zipMemberAttachmentId,
 } from '@/domain/attachments';
@@ -50,6 +49,10 @@ function zipPathEscapes(path: string): boolean {
   return n.split('/').some((seg) => seg === '..');
 }
 
+function pathLookupKey(path: string): string {
+  return normPath(path).replace(/^\.\//, '').toLowerCase();
+}
+
 function zipFileAt(zip: JSZip, path: string): JSZip.JSZipObject | null {
   if (zipPathEscapes(path)) return null;
   const file = zip.file(path);
@@ -61,7 +64,14 @@ function zipFileAt(zip: JSZip, path: string): JSZip.JSZipObject | null {
     const other = zip.file(alt);
     if (other && !other.dir) return other;
   }
-  return null;
+  const target = pathLookupKey(path);
+  let found: JSZip.JSZipObject | null = null;
+  zip.forEach((relative, candidate) => {
+    if (found || candidate.dir) return;
+    if (zipPathEscapes(relative)) return;
+    if (pathLookupKey(relative) === target) found = candidate;
+  });
+  return found;
 }
 
 /**
@@ -96,8 +106,9 @@ export function findZipAttachmentFile(
   zip.forEach((relative, file) => {
     if (found || file.dir) return;
     if (zipPathEscapes(relative)) return;
-    const base = normalizeAttachmentMatchId(relative);
-    if (base === id || zipMemberAttachmentId(relative) === id) found = file;
+    // Exact `{id}` basename only: a coincidental stem (e.g. files/{id}.jpg
+    // owned by another record) must not bind the wrong bytes.
+    if (normalizeAttachmentMatchId(relative).trim() === id) found = file;
   });
   return found;
 }
@@ -135,9 +146,10 @@ export function listZipAttachmentMembers(
     if (!underManifest && !underRootFiles) return;
     const basename = normalizeAttachmentMatchId(path);
     const id = zipMemberAttachmentId(path);
-    if (!id || !isSafeAttachmentId(id)) return;
-    if (found.has(id)) return;
-    found.set(id, {
+    if (!id) return;
+    const key = `files/${basename}`.toLowerCase();
+    if (found.has(key)) return;
+    found.set(key, {
       attachmentId: id,
       relativePath: `files/${basename}`,
     });

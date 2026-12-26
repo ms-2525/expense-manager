@@ -88,6 +88,8 @@ function LedgerDaySectionListInner<T extends LedgerDaySectionLine>(
       stickySectionHeadersEnabled={false}
       // Search / link picker: first tap on a row must select, not only dismiss keyboard.
       keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+      overScrollMode="never"
       onScroll={onScroll}
       onContentSizeChange={onContentSizeChange}
       scrollEventThrottle={scrollEventThrottle}

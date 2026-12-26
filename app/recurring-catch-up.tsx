@@ -69,6 +69,7 @@ import { WarningDialog } from '@/ui/components/WarningDialog';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { CatchUpBatchConfirmDialog } from '@/ui/recurring/CatchUpBatchConfirmDialog';
 import {
+  catchUpClearedEmptyCopy,
   catchUpRowCancelCopy,
   type CatchUpBatchKind,
 } from '@/ui/recurring/catchUpBatchCopy';
@@ -82,6 +83,7 @@ import {
   colors,
   fonts,
   fontSize,
+  layout,
   space,
 } from '@/ui/theme/tokens';
 
@@ -157,7 +159,7 @@ export default function RecurringCatchUpScreen() {
     null,
   );
   const [rowCancel, setRowCancel] = useState<CatchUpLine | null>(null);
-  const acceptedCountRef = useRef(0);
+  const [acceptedCount, setAcceptedCount] = useState(0);
   const hydratedEditRef = useRef(false);
   const actionLockRef = useRef(createExclusiveActionLock());
 
@@ -261,7 +263,7 @@ export default function RecurringCatchUpScreen() {
         line,
         datesStillOpenForTemplate(candidates, line.templateId, line.key),
       );
-      acceptedCountRef.current += 1;
+      setAcceptedCount((n) => n + 1);
       removeLocal(line.key);
     } catch (e) {
       if (isFreemiumLimitError(e)) {
@@ -354,7 +356,7 @@ export default function RecurringCatchUpScreen() {
         );
         try {
           await acceptRecurringCandidate(db, userId, c, rest);
-          acceptedCountRef.current += 1;
+          setAcceptedCount((n) => n + 1);
           remaining = remaining.filter((x) => x.key !== c.key);
           removeLocal(c.key);
         } catch (e) {
@@ -438,24 +440,6 @@ export default function RecurringCatchUpScreen() {
     });
   }, [navigation, leaveModal, headerSubtitle, enterReady]);
 
-  // After Accept cleared the list, optional summary then leave.
-  useFocusEffect(
-    useCallback(() => {
-      if (loading) return;
-      if (candidates.length > 0) return;
-      const n = acceptedCountRef.current;
-      if (n > 0) {
-        showNotice(
-          'Recurring',
-          n === 1
-            ? 'Created 1 recurring transaction.'
-            : `Created ${n} recurring transactions.`,
-        );
-        acceptedCountRef.current = 0;
-      }
-    }, [loading, candidates.length, showNotice]),
-  );
-
   if (!enterReady) {
     return <SheetEnterShell />;
   }
@@ -465,6 +449,7 @@ export default function RecurringCatchUpScreen() {
     error: loadError,
     rowCount: candidates.length,
   });
+  const clearedCopy = catchUpClearedEmptyCopy(acceptedCount);
 
   // Native stack owns top safe area + circular back (same as SMS inbox / ledger).
   return (
@@ -484,10 +469,10 @@ export default function RecurringCatchUpScreen() {
       ) : candidates.length === 0 ? (
         <View style={styles.empty}>
           <EmptyState
-            icon="repeat-outline"
-            title="Nothing pending"
-            body="Go back to return. Unresolved items are only deferred when you leave with rows still listed."
-            actionLabel="Go back"
+            icon={clearedCopy.icon}
+            title={clearedCopy.title}
+            body={clearedCopy.body}
+            actionLabel={clearedCopy.actionLabel}
             onAction={leaveModal}
           />
         </View>
@@ -592,7 +577,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   listContent: {
-    paddingBottom: space[40],
+    paddingBottom: layout.screenBottomPadding,
   },
   loading: {
     flex: 1,

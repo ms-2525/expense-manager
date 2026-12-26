@@ -80,13 +80,20 @@ describe('reward conversion host hooks', () => {
     expect(columns.match(/reward_point_value_paise: 100/g)).toHaveLength(2);
   });
 
-  it('Excel Accounts exports Reward Point Value; transaction import headers stay clean', () => {
+  it('Excel exports Reward Point Value without adding it to transaction import headers', () => {
+    const headers = read('importExport/excel/headers.ts');
     expect(read('importExport/excel/masterHeaders.ts')).toContain(
       "'Reward Point Value'",
     );
-    expect(read('importExport/excel/headers.ts')).not.toContain(
-      'Reward Point Value',
+    expect(headers.slice(headers.indexOf('EXPORT_HEADERS = ['))).toContain(
+      "'Reward Point Value'",
     );
+    const importBlock = headers.slice(
+      headers.indexOf('IMPORT_HEADERS = ['),
+      headers.indexOf('export type ImportHeader'),
+    );
+    expect(importBlock).not.toContain("'Reward Point Value'");
+    expect(importBlock).not.toContain("'Recurring Template'");
   });
 
   it('Cashback rates header shows the ring left of the shield', () => {

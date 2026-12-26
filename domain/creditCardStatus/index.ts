@@ -68,4 +68,5 @@ export type {
   HubLastStatement,
   HubLastStatus,
   HubLastStatusKind,
+  HubWarningKind,
 } from './types';

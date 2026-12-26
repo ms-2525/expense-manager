@@ -30,13 +30,14 @@ import {
   rollupCashbackByNominalRate,
   type AnalysisFlow,
   type AnalysisGrain,
+  type CalendarSummaryKey,
   type CashbackReportRateSelection,
 } from '@/domain/analysis';
 import { cashbackWellLabel } from '@/features/rewardConversion';
 import { AnalysisCategoriesReport } from '@/ui/analysis/AnalysisCategoriesReport';
 import { AnalysisReportBody } from '@/ui/analysis/AnalysisReportBody';
 import { AnalysisScopeChrome } from '@/ui/analysis/AnalysisScopeChrome';
-import { AnalysisTransactionSheet } from '@/ui/analysis/AnalysisTransactionSheet';
+import { AnalysisTransactionPane } from '@/ui/analysis/AnalysisTransactionPane';
 import { cashbackRatesApplyHref } from '@/ui/analysis/cashbackRatesApplyHref';
 import { useHideArchivedAccountsStackHeader } from '@/ui/analysis/HideArchivedAccountsHeaderButton';
 import {
@@ -56,7 +57,6 @@ import {
   type AnalysisReportId,
 } from '@/ui/analysis/analysisReports';
 import { CashbackRateFilterSheet } from '@/ui/analysis/CashbackRateFilterSheet';
-import { calendarTransactionSheetHost } from '@/ui/analysis/calendarSheetHost';
 import type { useAnalysis } from '@/ui/analysis/useAnalysis';
 import { useAnalysisTransactionSheet } from '@/ui/analysis/useAnalysisTransactionSheet';
 import { useRestoreTxnListScroll } from '@/ui/analysis/useRestoreTxnListScroll';
@@ -65,10 +65,10 @@ import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
 import { LoadingCenter, LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useReopenSheetAfterManageGear } from '@/ui/hooks/useReopenSheetAfterManageGear';
-import { MotionView, motionDuration, useOverlayHandoff } from '@/ui/motion';
+import { MotionView, SwapFadeView, motionDuration, useOverlayHandoff } from '@/ui/motion';
 import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import type { Account } from '@/storage/local';
-import { space, colors, fonts, fontSize } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
 
 type AnalysisApi = ReturnType<typeof useAnalysis>;
 
@@ -111,7 +111,11 @@ export function AnalysisStackScreen({
 }: Props) {
   const router = useRouter();
   const { state, data } = analysis;
-  const txnSheet = useAnalysisTransactionSheet(analysis, { variant, reportId });
+  const txnSheet = useAnalysisTransactionSheet(analysis, {
+    variant,
+    reportId,
+    lockScope,
+  });
   const deferHeavy = analysisReportDefersHeavyBody(reportId);
   const [filterBusy, setFilterBusy] = useState(false);
   const handoff = useOverlayHandoff();
@@ -266,9 +270,30 @@ export function AnalysisStackScreen({
     [pressSheetGear, router],
   );
 
-  const sheetHost = calendarTransactionSheetHost(
-    calendarLandscape,
-    txnSheet.sheet.visible,
+  const hostedPaneVisible = calendarLandscape && txnSheet.sheet.visible;
+
+  const handleCalendarDayPress = useCallback(
+    (day: number) => {
+      if (calendarLandscape) txnSheet.openCalendarDayHosted(day);
+      else txnSheet.openCalendarDay(day);
+    },
+    [
+      calendarLandscape,
+      txnSheet.openCalendarDay,
+      txnSheet.openCalendarDayHosted,
+    ],
+  );
+
+  const handleCalendarSummaryPress = useCallback(
+    (key: CalendarSummaryKey) => {
+      if (calendarLandscape) txnSheet.openCalendarSummaryHosted(key);
+      else txnSheet.openCalendarSummary(key);
+    },
+    [
+      calendarLandscape,
+      txnSheet.openCalendarSummary,
+      txnSheet.openCalendarSummaryHosted,
+    ],
   );
 
   const openAccount = useCallback(
@@ -320,6 +345,22 @@ export function AnalysisStackScreen({
   ]);
 
   const bodyBusy = deferHeavy && analysisHeavyBodyBusy(filterBusy);
+  const reportSwapKey = [
+    data.window.grain,
+    data.window.periods.map((p) => `${p.startIso}~${p.endIso}`).join(','),
+    data.window.customRange?.startIso ?? '',
+    data.window.customRange?.endIso ?? '',
+    state.flow,
+    state.accountId ?? '',
+    analysis.hideArchivedAccounts ? 1 : 0,
+    JSON.stringify(cashbackRateFilter),
+    cashbackDimension,
+    reportId ?? '',
+    variant === 'account-cats' ? '' : state.investmentMatrixView,
+    state.matrixCategoryId ?? '',
+    state.compareA,
+    state.compareB,
+  ].join('|');
 
   const paint = listRefreshPaint({
     loading: data.loading,
@@ -423,6 +464,7 @@ export function AnalysisStackScreen({
 
       <ScrollView
         ref={reportScrollRef}
+        overScrollMode="never"
         style={styles.flex}
         contentContainerStyle={[
           styles.scrollPad,
@@ -445,6 +487,7 @@ export function AnalysisStackScreen({
           />
         ) : reportId ? (
           <MotionView>
+            <SwapFadeView swapKey={reportSwapKey}>
             <AnalysisReportBody
             reportId={reportId}
             analysis={analysis}
@@ -453,24 +496,22 @@ export function AnalysisStackScreen({
             onCellPress={txnSheet.openCell}
             onCashbackRatePress={txnSheet.openCashbackRate}
             onBreakdownFieldPress={txnSheet.openBreakdownField}
-            onDayPress={txnSheet.openCalendarDay}
+            onDayPress={handleCalendarDayPress}
             cashbackRatesDimension={cashbackDimension}
             showNoRateByCategory={lockScope && reportId === 'cashback-rates'}
             cashbackRateFilter={cashbackRateFilter}
             onCashbackRateFilterChange={(next) => {
               runImmediateBusy(() => setCashbackRateFilter(next));
             }}
-            onCalendarSummaryPress={txnSheet.openCalendarSummary}
+            onCalendarSummaryPress={handleCalendarSummaryPress}
             calendarScopeChrome={
               reportId === 'cashflow' ? renderScopeChrome() : undefined
             }
             calendarLandscape={calendarLandscape}
             onCalendarLandscapeChange={setCalendarLandscape}
             calendarLandscapePanel={
-              sheetHost === 'hosted' ? (
-                <AnalysisTransactionSheet
-                  hosted
-                  visible
+              hostedPaneVisible ? (
+                <AnalysisTransactionPane
                   title={txnSheet.sheet.title}
                   titleDateIso={txnSheet.sheet.titleDateIso}
                   subtitle={txnSheet.sheet.subtitle}
@@ -478,15 +519,17 @@ export function AnalysisStackScreen({
                   amountDisplayFormat={data.amountDisplayFormat}
                   dateDisplayFormat={data.dateDisplayFormat}
                   transactions={txnSheet.sheet.transactions}
+                  restoreFrom={txnSheet.sheet.hostedRestore}
+                  onSnapshotChange={txnSheet.sheet.onSnapshotChange}
                   accountFilterId={state.accountId}
                   onClose={txnSheet.closeSheet}
-                  onReopen={txnSheet.reopenSheet}
                   onPressTransaction={openHostedTransaction}
                 />
               ) : undefined
             }
             onCalendarLandscapePanelDismiss={txnSheet.closeSheet}
           />
+            </SwapFadeView>
           </MotionView>
         ) : null}
       </ScrollView>
@@ -504,28 +547,13 @@ export function AnalysisStackScreen({
           onDismiss={() => setCashbackRateSheetOpen(false)}
         />
       ) : null}
-
-      <AnalysisTransactionSheet
-        visible={sheetHost === 'modal'}
-        title={txnSheet.sheet.title}
-        titleDateIso={txnSheet.sheet.titleDateIso}
-        subtitle={txnSheet.sheet.subtitle}
-        currencySymbol={data.currencySymbol}
-        amountDisplayFormat={data.amountDisplayFormat}
-        dateDisplayFormat={data.dateDisplayFormat}
-        transactions={txnSheet.sheet.transactions}
-        accountFilterId={state.accountId}
-        onClose={txnSheet.closeSheet}
-        onReopen={txnSheet.reopenSheet}
-        onPressTransaction={txnSheet.openTransaction}
-      />
     </AnalysisNativeStackShell>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  scrollPad: { paddingBottom: space[24] },
+  scrollPad: { paddingBottom: layout.screenBottomPadding },
   bodyBusy: { flexGrow: 1 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   lockedError: {

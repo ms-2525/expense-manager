@@ -1,40 +1,39 @@
-import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppHeader, HeaderIconButton } from '@/ui/components/AppHeader';
 import { tabBarAccent } from '@/ui/components/tabBarPaint';
-import { Button } from '@/ui/components/Button';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { FilterChipStrip } from '@/ui/components/FilterChipStrip';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
-import { AnalysisTransactionSheet } from '@/ui/analysis/AnalysisTransactionSheet';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
-import { useOverlayHandoff } from '@/ui/motion';
+import { SwapFadeView, useOverlayHandoff } from '@/ui/motion';
 import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
-import { masterOptionLabel } from '@/ui/components/transactionFormOptionLabels';
 import { useDataMode } from '@/storage/mode/DataModeContext';
-import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
-
-import { ZodError } from 'zod';
+import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 import {
-  BudgetConstraintError,
   formatBudgetGrainLabel,
   leftoverCardId,
   type BudgetGrain,
 } from '../domain';
-import type { BudgetWriteInput } from '../storage/store';
 import { BudgetCard } from './BudgetCard';
 import {
   budgetBreakupTxnTarget,
   budgetCardOpensBreakup,
-  budgetCardSheetSubtitle,
   budgetCardShowsEdit,
+  findBudgetPaintCard,
 } from './budgetCardLines';
+import { budgetDrillHref } from './budgetDrillRoute';
+import {
+  budgetEditTargetForCard,
+  budgetEditorSubcategoryOptions,
+} from './budgetEditorTargets';
+import { useBudgetEditorActions } from './useBudgetEditorActions';
 import { budgetCategoryBoards } from './budgetCategoryBoards';
 import {
   BUDGET_CATEGORY_FILTER_CHIP,
@@ -52,7 +51,7 @@ import {
 } from './budgetFlowChips';
 import type { BudgetPaintCard } from './budgetPaint';
 import { BudgetCategorySection } from './BudgetCategorySection';
-import { BudgetEditor, type BudgetEditorTarget } from './BudgetEditor';
+import { BudgetEditor } from './BudgetEditor';
 import { BudgetGrainSection } from './BudgetGrainSection';
 import { BudgetLinkedSheet } from './BudgetLinkedSheet';
 import { BudgetBreakupSheet } from './BudgetBreakupSheet';
@@ -67,7 +66,6 @@ import {
   budgetShowsLinkedMark,
 } from './budgetParentMenu';
 import { budgetLinkedScrollY } from './budgetLinkedScroll';
-import { budgetWriteNotice } from './budgetNotices';
 import { useBudgetPage } from './useBudgetPage';
 
 /** Same flash length as Settings → Subcategories deep-link highlight. */
@@ -80,12 +78,12 @@ export function BudgetScreen() {
   const page = useBudgetPage(userId, true);
   const { showNotice, showError, noticeDialog } = useNoticeDialog();
   const handoff = useOverlayHandoff();
-  const [editor, setEditor] = useState<BudgetEditorTarget | null>(null);
-  const [saving, setSaving] = useState(false);
+  const { editor, setEditor, saving, save, remove } = useBudgetEditorActions({
+    page,
+    showNotice,
+    showError,
+  });
   const [linkedCategoryId, setLinkedCategoryId] = useState<string | null>(null);
-  const [txnSheetId, setTxnSheetId] = useState<string | null>(null);
-  const [txnSheetOpen, setTxnSheetOpen] = useState(false);
-  const [txnSheetSubId, setTxnSheetSubId] = useState<string | null>(null);
   const [breakupCard, setBreakupCard] = useState<BudgetPaintCard | null>(null);
   const [highlightCardId, setHighlightCardId] = useState<string | null>(null);
   const [paceCard, setPaceCard] = useState<BudgetPaintCard | null>(null);
@@ -107,69 +105,12 @@ export function BudgetScreen() {
     }, [page.reload]),
   );
 
-  async function save(input: BudgetWriteInput) {
-    const id = editor?.mode === 'edit' ? editor.row.id : null;
-    setSaving(true);
-    try {
-      await page.saveRow(id, input);
-      setEditor(null);
-    } catch (e) {
-      if (e instanceof ZodError) {
-        showNotice('Check your details', e.issues[0]?.message ?? 'Please check the form.');
-        return;
-      }
-      if (e instanceof BudgetConstraintError) {
-        const name =
-          page.categoryOptions.find((o) => o.value === input.categoryId)?.label ??
-          'This category';
-        const copy = budgetWriteNotice(
-          e,
-          name,
-          page.currencySymbol,
-          page.amountFormat,
-        );
-        showNotice(copy.title, copy.message);
-      } else {
-        showError('Could not save', e);
-      }
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function remove() {
-    if (editor?.mode !== 'edit') return;
-    setSaving(true);
-    try {
-      await page.removeRow(editor.row.id);
-      setEditor(null);
-    } catch (e) {
-      showError('Could not delete', e);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function findPaintCard(id: string): BudgetPaintCard | null {
-    for (const section of page.sections) {
-      for (const group of section.groups) {
-        if (group.parent.id === id) return group.parent;
-        const child = group.children.find((row) => row.id === id);
-        if (child) return child;
-      }
-    }
-    return null;
-  }
-
   function dismissSheets() {
     setCategoryFilterOpen(false);
     setMenuCard(null);
     setLinkedCategoryId(null);
     setPaceCard(null);
     setBreakupCard(null);
-    setTxnSheetOpen(false);
-    setTxnSheetId(null);
-    setTxnSheetSubId(null);
   }
 
   function anySheetOpen() {
@@ -178,8 +119,7 @@ export function BudgetScreen() {
       menuCard != null ||
       linkedCategoryId != null ||
       paceCard != null ||
-      breakupCard != null ||
-      txnSheetOpen
+      breakupCard != null
     );
   }
 
@@ -193,16 +133,11 @@ export function BudgetScreen() {
   }
 
   function openEditor(card: BudgetPaintCard) {
-    const row = page.rows.find((r) => r.id === card.id);
-    if (!row) return;
-    const parent = row.parentBudgetId
-      ? page.rows.find((r) => r.id === row.parentBudgetId) ?? null
-      : null;
+    const target = budgetEditTargetForCard(page, card);
+    if (!target) return;
     const replacing = anySheetOpen();
     dismissSheets();
-    handoff(replacing, () => {
-      setEditor({ mode: 'edit', row, flow: page.flow, parent });
-    });
+    handoff(replacing, () => setEditor(target));
   }
 
   function openTransactions(
@@ -212,9 +147,13 @@ export function BudgetScreen() {
     const replacing = linkedCategoryId != null || breakupCard != null;
     setLinkedCategoryId(null);
     setBreakupCard(null);
-    setTxnSheetSubId(subcategoryId);
-    setTxnSheetId(card.id);
-    handoff(replacing, () => setTxnSheetOpen(true));
+    const href = budgetDrillHref({
+      cardId: card.id,
+      subcategoryId,
+      flow: page.flow,
+      offsets: page.offsets,
+    });
+    handoff(replacing, () => router.push(href));
   }
 
   function onPressBudgetCard(card: BudgetPaintCard) {
@@ -224,13 +163,9 @@ export function BudgetScreen() {
         parentBudgetId: card.parentBudgetId,
       })
     ) {
-      const replacing =
-        linkedCategoryId != null || paceCard != null || txnSheetOpen;
+      const replacing = linkedCategoryId != null || paceCard != null;
       setLinkedCategoryId(null);
       setPaceCard(null);
-      setTxnSheetOpen(false);
-      setTxnSheetId(null);
-      setTxnSheetSubId(null);
       handoff(replacing, () => setBreakupCard(card));
       return;
     }
@@ -245,7 +180,7 @@ export function BudgetScreen() {
     if (!source) return;
     const leftoverPaint = source.isLeftover
       ? source
-      : findPaintCard(leftoverCardId(source.id));
+      : findBudgetPaintCard(page.sections, leftoverCardId(source.id));
     const target = budgetBreakupTxnTarget({
       storedCardId: row.storedCardId,
       subcategoryId: row.subcategoryId,
@@ -253,7 +188,7 @@ export function BudgetScreen() {
       leftoverPaintId: leftoverPaint?.id ?? null,
     });
     const card =
-      findPaintCard(target.cardId) ??
+      findBudgetPaintCard(page.sections, target.cardId) ??
       (target.cardId === source.id ? source : null);
     if (!card) {
       openTransactions(source, row.subcategoryId);
@@ -297,36 +232,6 @@ export function BudgetScreen() {
     }, LINKED_HIGHLIGHT_MS);
   }
 
-  const txnSheetCard = txnSheetId ? findPaintCard(txnSheetId) : null;
-  const txnSheetLinesRaw = txnSheetCard
-    ? page.linesForCard(txnSheetCard)
-    : [];
-  const txnSheetLines = txnSheetSubId
-    ? txnSheetLinesRaw.filter((line) => line.subcategoryId === txnSheetSubId)
-    : txnSheetLinesRaw;
-  const txnSheetTitle = txnSheetSubId
-    ? (page.subcategories.find((sub) => sub.id === txnSheetSubId)?.name ??
-      txnSheetCard?.name ??
-      '')
-    : (txnSheetCard?.name ?? '');
-  const txnSheetTitleIcon =
-    (txnSheetSubId
-      ? page.subcategories.find((sub) => sub.id === txnSheetSubId)?.icon
-      : null) ??
-    txnSheetCard?.icon ??
-    page.categories.find((c) => c.id === txnSheetCard?.categoryId)?.icon ??
-    null;
-  const txnSheetSubtitle =
-    txnSheetCard?.clipStartIso && txnSheetCard.clipEndIso
-      ? budgetCardSheetSubtitle({
-          flow: txnSheetCard.flow,
-          grain: txnSheetCard.grain,
-          startIso: txnSheetCard.clipStartIso,
-          endIso: txnSheetCard.clipEndIso,
-          dateFormat: page.dateFormat,
-        })
-      : 'Not active in this box';
-
   function openAddSub(card: BudgetPaintCard) {
     const row = page.rows.find((r) => r.id === card.id);
     if (!row) return;
@@ -354,35 +259,7 @@ export function BudgetScreen() {
     return out;
   }
 
-  const editorParentId =
-    editor?.mode === 'create-sub'
-      ? editor.parent.id
-      : editor?.mode === 'edit'
-        ? editor.row.parentBudgetId ?? editor.row.id
-        : null;
-  const editorCategoryId =
-    editor?.mode === 'create-sub'
-      ? editor.parent.categoryId
-      : editor?.mode === 'edit'
-        ? editor.row.categoryId
-        : null;
-  const slicedSubIds = new Set(
-    page.rows
-      .filter((r) => r.parentBudgetId === editorParentId && r.subcategoryId)
-      .map((r) => r.subcategoryId as string),
-  );
-  if (editor?.mode === 'edit' && editor.row.subcategoryId) {
-    slicedSubIds.delete(editor.row.subcategoryId);
-  }
-  const subcategoryOptions = page.subcategories
-    .filter(
-      (sub) =>
-        sub.categoryId === editorCategoryId && !slicedSubIds.has(sub.id),
-    )
-    .map((sub) => ({
-      value: sub.id,
-      label: masterOptionLabel(sub.icon, sub.name),
-    }));
+  const subcategoryOptions = budgetEditorSubcategoryOptions(page, editor);
 
   const hasCards = page.sections.some((s) => s.groups.length > 0);
   const boards = useMemo(
@@ -431,6 +308,13 @@ export function BudgetScreen() {
       ? visibleBoards.length > 0
       : visibleSections.some((section) => section.groups.length > 0);
   const viewToggle = budgetPageViewToggle(pageView);
+  const budgetSwapKey = [
+    pageView,
+    page.flow,
+    categoryFilterIds.join(','),
+    JSON.stringify(categoryGrain),
+    JSON.stringify(page.offsets),
+  ].join('|');
 
   const paint = listRefreshPaint({
     loading: page.loading,
@@ -504,11 +388,13 @@ export function BudgetScreen() {
         style={styles.chips}
       />
       {page.error ? <Text style={styles.error}>{page.error}</Text> : null}
+      <SwapFadeView swapKey={budgetSwapKey} style={styles.flex}>
       <ScrollView
         ref={scrollRef}
         style={styles.flex}
         contentContainerStyle={[styles.scroll, { paddingBottom: tabBarScrollPad }]}
         showsVerticalScrollIndicator={false}
+        overScrollMode="never"
         removeClippedSubviews={false}
         scrollEventThrottle={16}
         onScroll={(e) => {
@@ -632,6 +518,7 @@ export function BudgetScreen() {
           );
         })}
       </ScrollView>
+      </SwapFadeView>
       <BudgetEditor
         key={
           editor == null
@@ -742,39 +629,6 @@ export function BudgetScreen() {
             : undefined
         }
       />
-      <AnalysisTransactionSheet
-        visible={txnSheetOpen && txnSheetCard != null}
-        title={txnSheetTitle}
-        titleIcon={txnSheetTitleIcon}
-        compactHeader
-        subtitle={txnSheetSubtitle}
-        currencySymbol={page.currencySymbol}
-        amountDisplayFormat={page.amountFormat}
-        dateDisplayFormat={page.dateFormat}
-        transactions={txnSheetLines}
-        groupByDay
-        onClose={() => {
-          setTxnSheetOpen(false);
-          setTxnSheetSubId(null);
-        }}
-        onReopen={() => setTxnSheetOpen(true)}
-        onPressTransaction={(transactionId) =>
-          router.push(`/transactions/${transactionId}` as Href)
-        }
-        footer={
-          txnSheetCard && budgetCardShowsEdit(txnSheetCard) ? (
-            <View style={styles.sheetFooter}>
-              <Button
-                label="Edit budget"
-                variant="primary"
-                onPress={() => {
-                  openEditor(txnSheetCard);
-                }}
-              />
-            </View>
-          ) : undefined
-        }
-      />
       {noticeDialog}
     </Screen>
   );
@@ -791,9 +645,4 @@ const styles = StyleSheet.create({
     marginBottom: space[8],
   },
   scroll: { gap: space[12] },
-  sheetFooter: {
-    paddingHorizontal: layout.screenHorizontalPadding,
-    paddingTop: space[12],
-    paddingBottom: space[14],
-  },
 });

@@ -175,16 +175,19 @@ export async function enrichTransactionsAsGlobalRecent(
 
 /**
  * Recent transactions across all accounts (Transactions tab).
- * Reverse-chronological; optional limit with “load more” in UI.
- * Cap stays at 200 — browse paging, not search (see {@link listTransactionsForSearch}).
+ * Reverse-chronological; offset paging for “Load next” until history ends.
+ * No hard cap — search still uses {@link listTransactionsForSearch}.
  */
 export async function listGlobalRecentTransactions(
   db: AppDatabase,
   userId: string,
   options: { limit?: number; offset?: number } = {},
 ): Promise<GlobalRecentTransaction[]> {
-  const limit = Math.max(1, Math.min(options.limit ?? GLOBAL_RECENT_DEFAULT_LIMIT, 200));
-  const offset = Math.max(0, options.offset ?? 0);
+  const limit = Math.max(
+    1,
+    Math.floor(options.limit ?? GLOBAL_RECENT_DEFAULT_LIMIT),
+  );
+  const offset = Math.max(0, Math.floor(options.offset ?? 0));
 
   const rows = await db.getAllAsync<TxRow>(
     `${TX_SELECT} WHERE user_id = ? ${TX_ORDER_RECENT} LIMIT ? OFFSET ?`,
@@ -215,11 +218,18 @@ export async function listGlobalDayTotalsForIsoDates(
   const dates = [...new Set(isoDates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))];
   if (dates.length === 0) return new Map();
 
-  const rows = await db.getAllAsync<TxRow>(
-    `${TX_SELECT} WHERE user_id = ? AND transaction_date IN (${dates.map(() => '?').join(',')})`,
-    userId,
-    ...dates,
-  );
+  // SQLite caps host parameters; chunk when many days are loaded.
+  const DATE_CHUNK = 400;
+  const rows: TxRow[] = [];
+  for (let i = 0; i < dates.length; i += DATE_CHUNK) {
+    const chunk = dates.slice(i, i + DATE_CHUNK);
+    const part = await db.getAllAsync<TxRow>(
+      `${TX_SELECT} WHERE user_id = ? AND transaction_date IN (${chunk.map(() => '?').join(',')})`,
+      userId,
+      ...chunk,
+    );
+    rows.push(...part);
+  }
   const transactions = rows.map((row) => mapRow(row, []));
   const catIds = [
     ...new Set(

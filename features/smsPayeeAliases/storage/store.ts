@@ -177,7 +177,7 @@ export async function replacePayeeAliases(
       if (hit) throw new Error(phraseConflictMessage(alias));
     }
 
-    await withDbTransaction(db, async () => {
+    const applyAliases = async () => {
       await db.runAsync(
         `DELETE FROM payee_aliases WHERE user_id = ? AND payee_id = ?`,
         userId,
@@ -197,7 +197,12 @@ export async function replacePayeeAliases(
           now,
         );
       }
-    });
+    };
+    if (typeof db.isInTransactionSync === 'function' && db.isInTransactionSync()) {
+      await applyAliases();
+    } else {
+      await withDbTransaction(db, applyAliases);
+    }
   };
 
   if (opts?.alreadyInWrite) {

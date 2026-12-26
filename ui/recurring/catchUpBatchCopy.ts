@@ -49,6 +49,39 @@ export function catchUpBatchConfirmCopy(
   };
 }
 
+export type CatchUpClearedEmptyCopy = {
+  icon: 'checkmark-circle-outline' | 'repeat-outline';
+  title: string;
+  body: string;
+  actionLabel: string;
+};
+
+/**
+ * Empty-list card after Accept cleared every candidate: show the created
+ * count inline (no blocking popup over an empty screen).
+ */
+export function catchUpClearedEmptyCopy(
+  acceptedCount: number,
+): CatchUpClearedEmptyCopy {
+  if (acceptedCount <= 0) {
+    return {
+      icon: 'repeat-outline',
+      title: 'Nothing pending',
+      body: 'Go back to return. Unresolved items are only deferred when you leave with rows still listed.',
+      actionLabel: 'Go back',
+    };
+  }
+  return {
+    icon: 'checkmark-circle-outline',
+    title:
+      acceptedCount === 1
+        ? 'Created 1 recurring transaction'
+        : `Created ${acceptedCount} recurring transactions`,
+    body: 'They are in your ledger now.',
+    actionLabel: 'Go back',
+  };
+}
+
 /** Light confirm before a single catch-up row Cancel (not reversible like SMS). */
 export function catchUpRowCancelCopy(options?: {
   dateLabel?: string;

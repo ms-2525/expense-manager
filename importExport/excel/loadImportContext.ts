@@ -7,6 +7,8 @@ import {
   nameIdentityKey,
   subcategoryIdentityKey,
 } from '@/domain/masters';
+import { phraseUniqueKey } from '@/features/smsPayeeAliases/domain';
+import { loadPhrasePool } from '@/features/smsPayeeAliases/storage/store';
 import type { AppDatabase } from '@/storage/local';
 import {
   getMasterScopeMap,
@@ -114,6 +116,7 @@ export async function loadMastersImportContext(
     payees,
     cashbackRates,
     scopes,
+    payeePhrasePool,
   ] = await Promise.all([
     listCategories(db, userId, { allAccounts: true }),
     listAllSubcategories(db, userId, { allAccounts: true }),
@@ -122,6 +125,7 @@ export async function loadMastersImportContext(
     listPayees(db, userId, { allAccounts: true }),
     listCashbackRates(db, userId, { allAccounts: true }),
     getMasterScopeMap(db, userId),
+    loadPhrasePool(db, userId, null),
   ]);
 
   const globalCats = categories.filter((c) => c.accountId == null);
@@ -160,6 +164,9 @@ export async function loadMastersImportContext(
       payees
         .filter((p) => p.accountId == null)
         .map((p) => nameIdentityKey(p.name)),
+    ),
+    payeePhraseKeys: new Set(
+      payeePhrasePool.map((e) => phraseUniqueKey(e.text)),
     ),
     cashbackKeys: new Set(
       cashbackRates

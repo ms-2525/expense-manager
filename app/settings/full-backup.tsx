@@ -7,7 +7,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { HubActionCard } from '@/ui/components/HubActionCard';
 import { Screen } from '@/ui/components/Screen';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
 
 export default function FullBackupHubScreen() {
   const router = useRouter();
@@ -64,7 +64,7 @@ export default function FullBackupHubScreen() {
 const styles = StyleSheet.create({
   pad: {
     paddingTop: space[8],
-    paddingBottom: space[32],
+    paddingBottom: layout.screenBottomPadding,
   },
   intro: {
     fontFamily: fonts.semibold,

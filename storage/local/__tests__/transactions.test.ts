@@ -1080,7 +1080,7 @@ describe('transactions CRUD', () => {
     }
 
     const globalRecent = await listGlobalRecentTransactions(db, 'user-1', {
-      limit: 400,
+      limit: 200,
     });
     expect(globalRecent.some((r) => r.id === oldOnA.id)).toBe(false);
 
@@ -1090,7 +1090,7 @@ describe('transactions CRUD', () => {
     expect(accountPool.some((r) => r.id === oldOnA.id)).toBe(true);
   });
 
-  it('listTransactionsForSearch global pool is the full history (not the 200 browse cap)', async () => {
+  it('listGlobalRecentTransactions has no 200 cap and offsets past 200', async () => {
     const { db } = createMemoryDb();
     for (let i = 0; i < 250; i += 1) {
       await createTransaction(
@@ -1102,10 +1102,16 @@ describe('transactions CRUD', () => {
         }),
       );
     }
-    const clampedBrowse = await listGlobalRecentTransactions(db, 'user-1', {
+    const allBrowse = await listGlobalRecentTransactions(db, 'user-1', {
       limit: 400,
     });
-    expect(clampedBrowse.length).toBe(200);
+    expect(allBrowse.length).toBe(250);
+
+    const beyond200 = await listGlobalRecentTransactions(db, 'user-1', {
+      limit: 50,
+      offset: 200,
+    });
+    expect(beyond200.length).toBe(50);
 
     const searchPool = await listTransactionsForSearch(db, 'user-1');
     expect(searchPool.length).toBe(250);

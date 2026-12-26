@@ -107,8 +107,23 @@ export function FullBackupSummaryTables({
           amountDisplayFormat={amountDisplayFormat}
         />
         <CountCell
+          n={counts.smsMappings}
+          label="SMS mappings"
+          amountDisplayFormat={amountDisplayFormat}
+        />
+        <CountCell
           n={counts.payeeAliases}
           label="Payee aliases"
+          amountDisplayFormat={amountDisplayFormat}
+        />
+        <CountCell
+          n={counts.cashbackCapRules}
+          label="Cap rules"
+          amountDisplayFormat={amountDisplayFormat}
+        />
+        <CountCell
+          n={counts.bankCheckDays}
+          label="Bank check days"
           amountDisplayFormat={amountDisplayFormat}
         />
       </CountGrid>

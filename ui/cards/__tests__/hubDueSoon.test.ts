@@ -1,6 +1,9 @@
 import type { CreditCardHubFields } from '@/domain/creditCardStatus';
 
-import { showHubDueSoonWarning } from '../hubDueSoon';
+import {
+  showHubDueSoonWarning,
+  showHubOverdueWarning,
+} from '../hubDueSoon';
 
 function hub(
   last: CreditCardHubFields['last'],
@@ -55,5 +58,26 @@ describe('showHubDueSoonWarning', () => {
   it('is off when overdue or paid', () => {
     expect(showHubDueSoonWarning(hub(last('overdue', 5_000_00)))).toBe(false);
     expect(showHubDueSoonWarning(hub(last('paid', 0)))).toBe(false);
+  });
+});
+
+describe('showHubOverdueWarning', () => {
+  it('is off with no last statement or incomplete billing', () => {
+    expect(showHubOverdueWarning(hub(null))).toBe(false);
+    expect(showHubOverdueWarning(hub(last('overdue', 5_000_00), true))).toBe(
+      false,
+    );
+  });
+
+  it('is on only when last is overdue and at least ₹1 is pending', () => {
+    expect(showHubOverdueWarning(hub(last('overdue', 5_000_00)))).toBe(true);
+    expect(showHubOverdueWarning(hub(last('overdue', 100)))).toBe(true);
+    expect(showHubOverdueWarning(hub(last('overdue', 99)))).toBe(false);
+    expect(showHubOverdueWarning(hub(last('overdue', 0)))).toBe(false);
+  });
+
+  it('is off when due soon or paid', () => {
+    expect(showHubOverdueWarning(hub(last('due_in', 5_000_00)))).toBe(false);
+    expect(showHubOverdueWarning(hub(last('paid', 0)))).toBe(false);
   });
 });

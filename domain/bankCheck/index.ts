@@ -1,13 +1,7 @@
 export {
-  bankCheckAmountDraft,
-  bankCheckBalanceDate,
   bankCheckDateMark,
-  type BankCheckBalanceDate,
   type BankCheckDateMark,
-  bankCheckEditorDateSeed,
-  bankCheckKnownAppBalance,
   bankCheckEditorModel,
-  bankCheckExistingFigure,
   type BankCheckExistingFigure,
   bankCheckStartsOnMessage,
   compareBankBalance,

@@ -493,6 +493,13 @@ export const cardGradients = {
     start: { x: 0, y: 0 } as const,
     end: { x: 1, y: 1 } as const,
   },
+  /** Home account card whose last transaction is reconciled — green-tinted navy. */
+  reconciled: {
+    colors: ['rgba(14, 58, 38, 0.98)', 'rgba(8, 32, 26, 1)'] as const,
+    borderColor: rgbaFromHex(MONEY_POSITIVE, 0.38),
+    start: { x: 0, y: 0 } as const,
+    end: { x: 1, y: 1 } as const,
+  },
   system: {
     colors: ['rgba(72, 82, 100, 0.42)', 'rgba(36, 44, 58, 0.88)'] as const,
     borderColor: 'rgba(127, 139, 164, 0.42)',
@@ -699,6 +706,12 @@ export const textStyles = {
  */
 export const layout = {
   extraBottomPadding: 5,
+  /**
+   * Bottom breathing room inside every screen's scroll/list content, above the
+   * safe area (and above the floating tab bar on tab roots). One value app-wide
+   * so short and long pages end with the same gap.
+   */
+  screenBottomPadding: space[20],
   /** Left/right gap from the phone edge (Screen default, forms, ledger bleed). */
   screenHorizontalPadding: space[12],
   /**

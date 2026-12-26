@@ -186,7 +186,11 @@ export function ExcelImportPickStep({
               </Text>
               <Text style={excelImportWizardStyles.fileMeta}>
                 {file.size != null
-                  ? `${Math.max(1, Math.round(file.size / 1024))} KB · ready`
+                  ? `${
+                      file.size === 0
+                        ? '0 KB'
+                        : `${Math.max(1, Math.round(file.size / 1024))} KB`
+                    } · ready`
                   : 'Ready to validate'}
               </Text>
             </View>

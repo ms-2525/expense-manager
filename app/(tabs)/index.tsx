@@ -28,7 +28,7 @@ import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
 import { HomeBalancesSummary } from '@/ui/components/HomeBalancesSummary';
 import { HomePeriodControl } from '@/ui/components/HomePeriodControl';
 import { HomePeriodFlowWidget } from '@/ui/components/HomePeriodFlowWidget';
-import { MotionView } from '@/ui/motion';
+import { MotionView, SwapFadeView } from '@/ui/motion';
 import { Screen } from '@/ui/components/Screen';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { SmsHeaderIconButton } from '@/ui/sms/SmsHeaderIconButton';
@@ -67,6 +67,7 @@ export default function HomeScreen() {
     periodKey,
     lastTxnById,
     lastTxnReconciledById,
+    cardWarningByAccountId,
     currencySymbol,
     dateDisplayFormat,
     amountDisplayFormat,
@@ -192,6 +193,7 @@ export default function HomeScreen() {
           style={styles.flex}
           contentContainerStyle={{ paddingBottom: tabBarScrollPad }}
           showsVerticalScrollIndicator={false}
+          overScrollMode="never"
           nestedScrollEnabled
           removeClippedSubviews={false}
         >
@@ -214,6 +216,7 @@ export default function HomeScreen() {
                 horizontal
                 pagingEnabled
                 showsHorizontalScrollIndicator={false}
+                overScrollMode="never"
                 decelerationRate="fast"
                 nestedScrollEnabled
                 style={styles.widgetPager}
@@ -235,23 +238,25 @@ export default function HomeScreen() {
                 {pageWidth > 0
                   ? summaryPages.map((page) => (
                       <View
-                        key={`${periodKey}:${page.id}`}
+                        key={page.id}
                         style={[styles.widgetPage, { width: pageWidth }]}
                       >
-                        {/* Widget 2 — period flow; widget 1 uses HomeBalancesSummary below */}
-                        {page.id === 'period-flow' ? (
-                          <HomePeriodFlowWidget
-                            totals={periodFlowTotals}
-                            currencySymbol={currencySymbol}
-                            amountDisplayFormat={amountDisplayFormat}
-                          />
-                        ) : (
-                          <HomeBalancesSummary
-                            stats={page.stats}
-                            currencySymbol={currencySymbol}
-                            amountDisplayFormat={amountDisplayFormat}
-                          />
-                        )}
+                        <SwapFadeView swapKey={periodKey}>
+                          {/* Widget 2 — period flow; widget 1 uses HomeBalancesSummary below */}
+                          {page.id === 'period-flow' ? (
+                            <HomePeriodFlowWidget
+                              totals={periodFlowTotals}
+                              currencySymbol={currencySymbol}
+                              amountDisplayFormat={amountDisplayFormat}
+                            />
+                          ) : (
+                            <HomeBalancesSummary
+                              stats={page.stats}
+                              currencySymbol={currencySymbol}
+                              amountDisplayFormat={amountDisplayFormat}
+                            />
+                          )}
+                        </SwapFadeView>
                       </View>
                     ))
                   : null}
@@ -308,6 +313,7 @@ export default function HomeScreen() {
           ) : balances.length > 0 ? (
             // One section fade — not staggered per-card (multi-row enter feels laggy).
             <MotionView>
+              <SwapFadeView swapKey={`${typeFilter}|${groupAccountsByType}`}>
               {groupAccountsByType && balanceGroups.length > 0 ? (
                 <View>
                   {visibleBalanceGroups.map((group) => {
@@ -357,6 +363,9 @@ export default function HomeScreen() {
                                   )
                                 }
                                 onCardsPress={cardsPressForAccount(account)}
+                                cardWarning={
+                                  cardWarningByAccountId.get(account.id) ?? null
+                                }
                               />
                             );
                           })}
@@ -392,11 +401,15 @@ export default function HomeScreen() {
                           )
                         }
                         onCardsPress={cardsPressForAccount(account)}
+                        cardWarning={
+                          cardWarningByAccountId.get(account.id) ?? null
+                        }
                       />
                     );
                   })}
                 </View>
               )}
+              </SwapFadeView>
             </MotionView>
           ) : null}
 
@@ -431,6 +444,9 @@ export default function HomeScreen() {
                         )
                       }
                       onCardsPress={cardsPressForAccount(account)}
+                      cardWarning={
+                        cardWarningByAccountId.get(account.id) ?? null
+                      }
                     />
                   </View>
                 );

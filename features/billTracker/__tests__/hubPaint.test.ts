@@ -35,7 +35,6 @@ describe('billTrackerHubCardPaint', () => {
     const paint = billTrackerHubCardPaint(stubRow(), '2026-08-26');
     expect(paint.cornerRibbon).toBe(BILL_TRACKER_HUB_CORNER_RIBBON);
     expect(paint.cornerRibbon).toBe('BILL');
-    expect(paint.hideOutstanding).toBe(true);
     expect(paint.hideLastMoney).toBe(true);
     expect(paint.lastPaidViaLabel).toBeNull();
   });

@@ -2,7 +2,7 @@
   "expo": {
     "name": "WM$G",
     "slug": "expense-manager",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "expensemanager",
@@ -12,7 +12,7 @@
       "requireFullScreen": true
     },
     "android": {
-      "versionCode": 3,
+      "versionCode": 4,
       "package": "com.wmsgmanager.app",
       "allowBackup": false,
       "permissions": [
@@ -85,6 +85,7 @@
       "./plugins/withAndroidDevVariant.js",
       "./plugins/withAndroidReleaseSigning.js",
       "./plugins/withAndroidDevicePrivacy.js",
+      "./plugins/withAndroidNoEdgeEffect.js",
       [
         "expo-screen-orientation",
         {

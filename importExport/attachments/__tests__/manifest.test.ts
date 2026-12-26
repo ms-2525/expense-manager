@@ -73,6 +73,72 @@ describe('attachmentsZipManifestV1Schema', () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it('rejects whitespace-only ids, filenames and paths', () => {
+    const blankId = attachmentsZipManifestV1Schema.safeParse({
+      ...validManifest,
+      files: [{ ...validManifest.files[0], attachmentId: '   ' }],
+    });
+    expect(blankId.success).toBe(false);
+    const blankName = attachmentsZipManifestV1Schema.safeParse({
+      ...validManifest,
+      files: [{ ...validManifest.files[0], originalFilename: '   ' }],
+    });
+    expect(blankName.success).toBe(false);
+    const blankPath = attachmentsZipManifestV1Schema.safeParse({
+      ...validManifest,
+      files: [{ ...validManifest.files[0], relativePath: '   ' }],
+    });
+    expect(blankPath.success).toBe(false);
+  });
+
+  it('rejects path-escaping relativePath values', () => {
+    for (const relativePath of ['../secret', 'files/../../x', '/abs/path']) {
+      const result = attachmentsZipManifestV1Schema.safeParse({
+        ...validManifest,
+        files: [{ ...validManifest.files[0], relativePath }],
+      });
+      expect(result.success).toBe(false);
+    }
+  });
+
+  it('rejects duplicate attachmentId and duplicate relativePath', () => {
+    const dupId = attachmentsZipManifestV1Schema.safeParse({
+      ...validManifest,
+      files: [
+        validManifest.files[0],
+        {
+          ...validManifest.files[1],
+          attachmentId: 'files/att-a',
+          relativePath: 'files/other.pdf',
+        },
+      ],
+    });
+    expect(dupId.success).toBe(false);
+    const dupPath = attachmentsZipManifestV1Schema.safeParse({
+      ...validManifest,
+      files: [
+        validManifest.files[0],
+        {
+          ...validManifest.files[1],
+          relativePath: 'files\\ATT-A',
+        },
+      ],
+    });
+    expect(dupPath.success).toBe(false);
+    const dupCaseId = attachmentsZipManifestV1Schema.safeParse({
+      ...validManifest,
+      files: [
+        validManifest.files[0],
+        {
+          ...validManifest.files[1],
+          attachmentId: 'ATT-A',
+          relativePath: 'files/other.pdf',
+        },
+      ],
+    });
+    expect(dupCaseId.success).toBe(false);
+  });
 });
 
 describe('zipRelativePathForAttachment', () => {

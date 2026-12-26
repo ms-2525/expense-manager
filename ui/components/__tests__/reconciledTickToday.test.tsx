@@ -1,6 +1,8 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 
+import { AccountCard } from '@/ui/components/AccountCard';
+import { GradientSurface } from '@/ui/components/GradientSurface';
 import { LastTxnMetricTitle } from '@/ui/components/LastTxnMetricTitle';
 import {
   TransactionLedgerCard,
@@ -127,6 +129,40 @@ describe('green reconciled tick on the account list and Home', () => {
     });
     expectGreenTick(tree!, false);
   });
+
+  it.each([
+    [false, 'custom'],
+    [true, 'reconciled'],
+  ] as const)(
+    'Home account card uses %s reconciled variant',
+    (reconciled, expectedVariant) => {
+      let tree: renderer.ReactTestRenderer;
+      act(() => {
+        tree = renderer.create(
+          <AccountCard
+            account={
+              {
+                id: 'a1',
+                name: 'Bank',
+                type: 'Bank',
+                icon: null,
+                openingAsOfDate: '2026-02-01',
+                isCreditCard: false,
+              } as never
+            }
+            balanceMinor={10000}
+            currencySymbol="₹"
+            variant="home"
+            lastTransactionDate="2026-02-01"
+            lastTransactionReconciled={reconciled}
+            onPress={() => undefined}
+          />,
+        );
+      });
+      const surface = tree!.root.findByType(GradientSurface);
+      expect(surface.props.variant).toBe(expectedVariant);
+    },
+  );
 
   it.each([
     [false, '2026-02-01'],

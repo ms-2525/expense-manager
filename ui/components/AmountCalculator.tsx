@@ -22,6 +22,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  Keyboard,
   Modal,
   StyleSheet,
   Text,
@@ -237,6 +238,7 @@ export function AmountCalculator({
 
   useEffect(() => {
     if (visible) {
+      Keyboard.dismiss();
       setState(seedState(seedValue, amountDisplayFormat));
     }
   }, [visible, seedValue, amountDisplayFormat]);

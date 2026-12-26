@@ -8,11 +8,13 @@
 import type { ReactNode } from 'react';
 import {ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
+import { MotionView } from '@/ui/motion';
 
 import {
   colors,
   fonts,
   fontSize,
+  layout,
   radii,
   space,
   textStyles,
@@ -130,7 +132,11 @@ export function DisplayFormatPicker({
 
       {children}
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? (
+        <MotionView>
+          <Text style={styles.error}>{error}</Text>
+        </MotionView>
+      ) : null}
     </ScrollView>
   );
 }
@@ -199,7 +205,7 @@ export function DisplayFormatSection({
 const styles = StyleSheet.create({
   scroll: {
     paddingTop: space[16],
-    paddingBottom: space[32],
+    paddingBottom: layout.screenBottomPadding,
   },
   section: {
     marginTop: space[24],

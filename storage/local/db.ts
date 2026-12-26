@@ -29,7 +29,7 @@ import { getPayeeAliasCreateStatements } from '@/features/smsPayeeAliases/storag
 import { getSmsMappingCreateStatements } from '@/features/smsMappings/storage/tables';
 
 export type { AppDatabase } from './dbWrite';
-export { runDbWrite, runDbWriteOrInTxn, withDbTransaction } from './dbWrite';
+export { runDbReadSnapshot, runDbWrite, runDbWriteOrInTxn, withDbTransaction } from './dbWrite';
 
 let dbPromise: Promise<AppDatabase> | null = null;
 

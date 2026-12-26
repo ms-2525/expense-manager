@@ -37,6 +37,7 @@ import {
   selectSheetStyles,
 } from '@/ui/components/selectSheetStyles';
 import { HOME_PERIOD_OPTIONS } from '@/ui/hooks/useHomeOverview';
+import { MotionView, useOverlayHandoff } from '@/ui/motion';
 import {
   colors,
   fonts,
@@ -86,6 +87,7 @@ export function HomePeriodControl({
   const [draftStart, setDraftStart] = useState(todayIsoLocal());
   const [draftEnd, setDraftEnd] = useState(todayIsoLocal());
   const [customError, setCustomError] = useState<string | null>(null);
+  const handoff = useOverlayHandoff();
 
   const canStep = homePeriodCanStep(period);
   const modeTitle = homePeriodModeTitle(period.mode);
@@ -121,7 +123,7 @@ export function HomePeriodControl({
   function handlePickMode(mode: HomePeriodMode) {
     setModeOpen(false);
     if (mode === 'custom') {
-      openCustomEditor();
+      handoff(true, openCustomEditor);
       return;
     }
     onSelectMode(mode);
@@ -317,7 +319,9 @@ export function HomePeriodControl({
           onChangeIso={(iso) => setDraftEnd(clampDraftIso(iso))}
         />
         {customError ? (
-          <Text style={styles.customError}>{customError}</Text>
+          <MotionView>
+            <Text style={styles.customError}>{customError}</Text>
+          </MotionView>
         ) : null}
       </CenteredOverlay>
     </>

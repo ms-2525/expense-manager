@@ -1,6 +1,6 @@
 /**
  * Column lists for full-backup INSERT (ticket 15).
- * Order matches CREATE TABLE — used for stable round-trip.
+ * Column set matches CREATE TABLE; order here is the stable bind order.
  */
 
 import type { BackupTableKey } from './types';
@@ -466,27 +466,72 @@ export const INSERT_ORDER: readonly BackupTableKey[] = [
   'bill_tracker_note_attachments',
 ];
 
-function hasBackupId(value: unknown): boolean {
-  return typeof value === 'string' && value.trim().length > 0;
+function rowId(row: Record<string, unknown>): string {
+  return typeof row.id === 'string' ? row.id.trim() : '';
+}
+
+function rowRef(row: Record<string, unknown>, column: string): string {
+  const raw = row[column];
+  return typeof raw === 'string' ? raw.trim() : '';
 }
 
 /**
- * Stable insert order within a table. Parent budget cards must land before
- * leftover slices (`parent_budget_id`) so a self-FK survives if PRAGMA
- * foreign_keys=OFF does not take effect.
+ * Stable insert order within a self-referencing table (budgets parent slices,
+ * transactions linked_transaction_id) so the self-FK survives if PRAGMA
+ * foreign_keys=OFF does not take effect. Cycles keep original order.
  */
+function orderSelfRefRows(
+  rows: readonly Record<string, unknown>[],
+  refColumn: string,
+): Record<string, unknown>[] {
+  const copy = [...rows];
+  if (copy.length < 2) return copy;
+  const ids = new Set<string>();
+  for (const row of copy) {
+    const id = rowId(row);
+    if (id) ids.add(id);
+  }
+  const roots: Record<string, unknown>[] = [];
+  const waiting = new Map<string, Record<string, unknown>[]>();
+  for (const row of copy) {
+    const ref = rowRef(row, refColumn);
+    if (!ref || !ids.has(ref) || ref === rowId(row)) {
+      roots.push(row);
+      continue;
+    }
+    const list = waiting.get(ref) ?? [];
+    list.push(row);
+    waiting.set(ref, list);
+  }
+  const out: Record<string, unknown>[] = [];
+  let index = 0;
+  while (index < roots.length) {
+    const row = roots[index++]!;
+    out.push(row);
+    const id = rowId(row);
+    const kids = waiting.get(id);
+    if (!kids) continue;
+    waiting.delete(id);
+    for (const kid of kids) roots.push(kid);
+  }
+  if (out.length < copy.length) {
+    const placed = new Set(out);
+    for (const row of copy) {
+      if (!placed.has(row)) out.push(row);
+    }
+  }
+  return out;
+}
+
 export function orderRowsForInsert(
   table: BackupTableKey,
   rows: readonly Record<string, unknown>[],
 ): Record<string, unknown>[] {
-  const copy = [...rows];
-  if (table !== 'budgets' || copy.length < 2) return copy;
-  return copy.sort((a, b) => {
-    const aChild = hasBackupId(a.parent_budget_id);
-    const bChild = hasBackupId(b.parent_budget_id);
-    if (aChild === bChild) return 0;
-    return aChild ? 1 : -1;
-  });
+  if (table === 'budgets') return orderSelfRefRows(rows, 'parent_budget_id');
+  if (table === 'transactions') {
+    return orderSelfRefRows(rows, 'linked_transaction_id');
+  }
+  return [...rows];
 }
 
 /** Child tables scoped via `cashback_cap_rules.user_id`, not their own column. */

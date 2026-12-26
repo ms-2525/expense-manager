@@ -1,8 +1,8 @@
 /**
  * Append global master sheets to an export workbook (PRD §14.4 / §14.7).
  * Icon is a separate column; Tags / Cashback have no icon.
- * Accounts + Bill Trackers + Recurring + Budgets are export-only
- * (Include masters ON).
+ * Accounts + Account Types + Bill Trackers + Recurring + Budgets are
+ * export-only (Include masters ON).
  */
 
 import type ExcelJS from 'exceljs';
@@ -19,11 +19,13 @@ import type { BudgetGrain } from '@/features/budget/domain/types';
 import { joinExportList } from './headers';
 import {
   ACCOUNTS_HEADERS,
+  ACCOUNT_TYPES_HEADERS,
   BILL_TRACKERS_HEADERS,
   BUDGETS_HEADERS,
-  CASHBACK_RATES_HEADERS,
-  CATEGORIES_HEADERS,
+  CASHBACK_RATES_EXPORT_HEADERS,
+  CATEGORIES_EXPORT_HEADERS,
   MASTER_SHEET_ACCOUNTS,
+  MASTER_SHEET_ACCOUNT_TYPES,
   MASTER_SHEET_BILL_TRACKERS,
   MASTER_SHEET_BUDGETS,
   MASTER_SHEET_CASHBACK_RATES,
@@ -33,17 +35,18 @@ import {
   MASTER_SHEET_RECURRING,
   MASTER_SHEET_SUBCATEGORIES,
   MASTER_SHEET_TAGS,
-  NAMED_ICON_MASTER_HEADERS,
+  NAMED_ICON_EXPORT_HEADERS,
   PAYEES_EXPORT_HEADERS,
   RECURRING_HEADERS,
-  SUBCATEGORIES_HEADERS,
-  TAGS_HEADERS,
+  SUBCATEGORIES_EXPORT_HEADERS,
+  TAGS_EXPORT_HEADERS,
 } from './masterHeaders';
 
 export type ExportAccountRow = {
   name: string;
   accountType: string | null;
   icon: string | null;
+  isCreditCard: boolean;
   openingBalanceMinor: number;
   openingAsOfDate: string;
   currentBalanceMinor: number;
@@ -55,6 +58,15 @@ export type ExportAccountRow = {
   rewardPointValuePaise: number;
   notes: string;
   attachments: string;
+  sortOrder: number | null;
+  colorHex: string | null;
+};
+
+export type ExportAccountTypeRow = {
+  name: string;
+  isCreditCard: boolean;
+  isSystem: boolean;
+  sortOrder: number;
 };
 
 export type ExportBillTrackerRow = {
@@ -64,6 +76,7 @@ export type ExportBillTrackerRow = {
   paymentGracePeriodDays: number;
   notes: string;
   attachments: string;
+  sortOrder: number;
 };
 
 export type ExportRecurringRow = {
@@ -112,6 +125,7 @@ export type ExportCategoryRow = {
   kind: 'income' | 'expense';
   icon: string | null;
   isInvestment: boolean;
+  sortOrder: number;
 };
 
 export type ExportSubcategoryRow = {
@@ -119,6 +133,7 @@ export type ExportSubcategoryRow = {
   categoryName: string;
   name: string;
   icon: string | null;
+  sortOrder: number;
 };
 
 export type ExportNamedIconRow = {
@@ -126,19 +141,23 @@ export type ExportNamedIconRow = {
   icon: string | null;
   /** Payees export only; comma-separated. */
   aliases?: string;
+  sortOrder: number;
 };
 
 export type ExportNamedRow = {
   name: string;
+  sortOrder: number;
 };
 
 export type ExportCashbackRow = {
   percentBp: number;
+  sortOrder: number;
 };
 
 export type MasterExportPayload = {
   /** Export-only; always written when Include masters is ON. */
   accounts: readonly ExportAccountRow[];
+  accountTypes: readonly ExportAccountTypeRow[];
   billTrackers: readonly ExportBillTrackerRow[];
   categories: readonly ExportCategoryRow[];
   subcategories: readonly ExportSubcategoryRow[];
@@ -157,6 +176,7 @@ export function emptyMasterExportPayload(
 ): MasterExportPayload {
   return {
     accounts: [],
+    accountTypes: [],
     billTrackers: [],
     categories: [],
     subcategories: [],
@@ -171,11 +191,18 @@ export function emptyMasterExportPayload(
   };
 }
 
-function styleHeader(sheet: ExcelJS.Worksheet, colCount: number): void {
+function styleHeader(
+  sheet: ExcelJS.Worksheet,
+  headers: readonly string[],
+): void {
   const header = sheet.getRow(1);
   header.font = { bold: true };
-  for (let i = 1; i <= colCount; i++) {
-    sheet.getColumn(i).width = Math.max(14, 12);
+  headers.forEach((h, i) => {
+    sheet.getColumn(i + 1).width = Math.max(14, h.length + 2);
+  });
+  const iconIdx = headers.indexOf('Icon');
+  if (iconIdx >= 0) {
+    sheet.getColumn(iconIdx + 1).width = 10;
   }
 }
 
@@ -190,11 +217,7 @@ function addSheet(
   for (const row of rows) {
     sheet.addRow([...row]);
   }
-  styleHeader(sheet, headers.length);
-  const iconIdx = headers.indexOf('Icon');
-  if (iconIdx >= 0) {
-    sheet.getColumn(iconIdx + 1).width = 10;
-  }
+  styleHeader(sheet, headers);
 }
 
 function optionalMinor(minor: number | null): string | number {
@@ -230,9 +253,11 @@ export function appendMasterSheets(
     a.name,
     a.accountType ?? '',
     a.icon ?? '',
-    minorToDisplay(a.openingBalanceMinor),
+    minorToDisplay(
+      a.isCreditCard ? -a.openingBalanceMinor : a.openingBalanceMinor,
+    ),
     a.openingAsOfDate,
-    minorToDisplay(a.currentBalanceMinor),
+    minorToDisplay(a.isCreditCard ? -a.currentBalanceMinor : a.currentBalanceMinor),
     optionalMinor(a.creditLimitMinor),
     optionalInt(a.billingCycleDay),
     optionalInt(a.paymentGracePeriodDays),
@@ -241,8 +266,25 @@ export function appendMasterSheets(
     minorToDisplay(a.rewardPointValuePaise),
     a.notes,
     a.attachments,
+    a.sortOrder ?? '',
+    a.colorHex ?? '',
   ]);
   addSheet(workbook, MASTER_SHEET_ACCOUNTS, ACCOUNTS_HEADERS, accountRows);
+
+  const accountTypeRows: (string | number)[][] = payload.accountTypes.map(
+    (t) => [
+      t.name,
+      t.isCreditCard ? 'Yes' : 'No',
+      t.isSystem ? 'Yes' : 'No',
+      t.sortOrder,
+    ],
+  );
+  addSheet(
+    workbook,
+    MASTER_SHEET_ACCOUNT_TYPES,
+    ACCOUNT_TYPES_HEADERS,
+    accountTypeRows,
+  );
 
   const trackerRows: (string | number)[][] = payload.billTrackers.map((t) => [
     t.name,
@@ -251,6 +293,7 @@ export function appendMasterSheets(
     t.paymentGracePeriodDays,
     t.notes,
     t.attachments,
+    t.sortOrder,
   ]);
   addSheet(
     workbook,
@@ -268,8 +311,14 @@ export function appendMasterSheets(
         c.kind === 'income' ? 'Income' : 'Expense',
         c.icon ?? '',
         c.isInvestment ? 'Yes' : 'No',
+        c.sortOrder,
       ]);
-  addSheet(workbook, MASTER_SHEET_CATEGORIES, CATEGORIES_HEADERS, catRows);
+  addSheet(
+    workbook,
+    MASTER_SHEET_CATEGORIES,
+    CATEGORIES_EXPORT_HEADERS,
+    catRows,
+  );
 
   const subRows: (string | number)[][] = empty.has('subcategory')
     ? []
@@ -278,32 +327,38 @@ export function appendMasterSheets(
         s.categoryName,
         s.name,
         s.icon ?? '',
+        s.sortOrder,
       ]);
   addSheet(
     workbook,
     MASTER_SHEET_SUBCATEGORIES,
-    SUBCATEGORIES_HEADERS,
+    SUBCATEGORIES_EXPORT_HEADERS,
     subRows,
   );
 
   const modeRows: (string | number)[][] = empty.has('payment_mode')
     ? []
-    : payload.paymentModes.map((m) => [m.name, m.icon ?? '']);
+    : payload.paymentModes.map((m) => [m.name, m.icon ?? '', m.sortOrder]);
   addSheet(
     workbook,
     MASTER_SHEET_PAYMENT_MODES,
-    NAMED_ICON_MASTER_HEADERS,
+    NAMED_ICON_EXPORT_HEADERS,
     modeRows,
   );
 
   const tagRows: (string | number)[][] = empty.has('tag')
     ? []
-    : payload.tags.map((t) => [t.name]);
-  addSheet(workbook, MASTER_SHEET_TAGS, TAGS_HEADERS, tagRows);
+    : payload.tags.map((t) => [t.name, t.sortOrder]);
+  addSheet(workbook, MASTER_SHEET_TAGS, TAGS_EXPORT_HEADERS, tagRows);
 
   const payeeRows: (string | number)[][] = empty.has('payee')
     ? []
-    : payload.payees.map((p) => [p.name, p.icon ?? '', p.aliases ?? '']);
+    : payload.payees.map((p) => [
+        p.name,
+        p.icon ?? '',
+        p.aliases ?? '',
+        p.sortOrder,
+      ]);
   addSheet(
     workbook,
     MASTER_SHEET_PAYEES,
@@ -313,11 +368,14 @@ export function appendMasterSheets(
 
   const cbRows: (string | number)[][] = empty.has('cashback_rate')
     ? []
-    : payload.cashbackRates.map((r) => [formatBpAsPercent(r.percentBp)]);
+    : payload.cashbackRates.map((r) => [
+        formatBpAsPercent(r.percentBp),
+        r.sortOrder,
+      ]);
   addSheet(
     workbook,
     MASTER_SHEET_CASHBACK_RATES,
-    CASHBACK_RATES_HEADERS,
+    CASHBACK_RATES_EXPORT_HEADERS,
     cbRows,
   );
 

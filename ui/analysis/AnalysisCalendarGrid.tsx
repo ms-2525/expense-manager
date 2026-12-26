@@ -119,13 +119,14 @@ function DayCell({
       key={`d-${cell.day}`}
       accessibilityRole="button"
       accessibilityLabel={a11yLabel}
-      style={[
+      style={({ pressed }) => [
         styles.dayCell,
         grow && styles.dayCellGrow,
         hasActivity && styles.dayActive,
         softBg != null ? { backgroundColor: softBg } : null,
         accent != null ? { borderLeftColor: accent, borderLeftWidth: 1 } : null,
         cell.isToday && !hasActivity && styles.dayToday,
+        pressed && styles.pressed,
       ]}
       onPress={() => onDayPress(cell.day)}
     >
@@ -198,7 +199,7 @@ export function AnalysisCalendarGrid({
         <ScrollView
           style={styles.weekStack}
           contentContainerStyle={styles.weekStackInner}
-          showsVerticalScrollIndicator
+          showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
           {weeks.map((week, wi) => (
@@ -367,5 +368,8 @@ const styles = StyleSheet.create({
     fontSize: fontSize.xs,
     lineHeight: 14,
     letterSpacing: 0,
+  },
+  pressed: {
+    opacity: 0.85,
   },
 });

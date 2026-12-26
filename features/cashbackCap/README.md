@@ -9,7 +9,7 @@
 - Unlisted % stay **uncapped**.
 - **Auto reversal** = `max(0, raw − cap)`; user may **override** in **Cashback amount** report (Cap buckets section).
 - **Net** cashback (after caps) appears in aggregates: Cards cycle tile, statement cashback box, Analysis cashback report total.
-- Cap **raw / reversal / net** on a bucket is the **full cap period**. The card shows one RAW / REV / NET matrix (Total + FIFO slices vs the Analysis window: previous dates / **Current Period** / later dates). Skip a slice with no days; skip Current Period when it is the whole cycle; show ₹0 when the slice has days but no cashback. The Analysis/Cards window total is the **FIFO slice** of that period (earlier dates keep the cap first) plus uncapped % in the window. Not per-txn proportional allocation.
+- Cap **raw / reversal / net** on a bucket is the **full cap period**. The card shows one RAW / REV / NET matrix (Total + FIFO slices vs the Analysis window: previous dates / **Current Period · dates** / later dates). Skip a slice with no days; skip Current Period when it is the whole cycle; show ₹0 when the slice has days but no cashback. The Analysis/Cards window total is the **FIFO slice** of that period (earlier dates keep the cap first) plus uncapped % in the window. Not per-txn proportional allocation.
 - Per-txn ledger captions stay **raw** computed cashback.
 - Reversals are **not** ledger transactions.
 

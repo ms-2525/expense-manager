@@ -1,11 +1,22 @@
 /**
  * Backup & Restore hub — Settings → Data → Backup & Restore.
  * Data card: Excel, Full backup, and Attachments each open their own hub.
+ * Full Export card: one tap builds Excel (masters ON) + full backup +
+ * attachments zip and opens the system share sheet.
  */
 
 import { useRouter, type Href } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { exportAndShareFullZip } from '@/importExport/fullZipExport';
+import { openAppDatabase } from '@/storage/local';
+import { useDataMode } from '@/storage/mode/DataModeContext';
+import {
+  createExclusiveActionLock,
+  pressExclusive,
+} from '@/ui/components/exclusiveActionLock';
+import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { Screen } from '@/ui/components/Screen';
 import {
   SettingsDivider,
@@ -16,6 +27,7 @@ import {
   colors,
   fonts,
   fontSize,
+  layout,
   radii,
   settingsSectionAccents,
   space,
@@ -26,6 +38,29 @@ const accent = settingsSectionAccents.data;
 
 export default function BackupRestoreScreen() {
   const router = useRouter();
+  const { userId } = useDataMode();
+  const { showError, showNotice, noticeDialog } = useNoticeDialog();
+  const [exporting, setExporting] = useState(false);
+  const zipLockRef = useRef(createExclusiveActionLock());
+
+  const onFullZipExport = useCallback(async () => {
+    if (!userId || exporting) return;
+    setExporting(true);
+    try {
+      const db = await openAppDatabase();
+      const result = await exportAndShareFullZip(db, userId);
+      if (result.status === 'saved') {
+        showNotice(
+          'Full ZIP ready',
+          `File written as ${result.fileName}, but sharing is not available on this device.`,
+        );
+      }
+    } catch (e) {
+      showError('Full ZIP export failed', e, 'Could not create the ZIP file.');
+    } finally {
+      setExporting(false);
+    }
+  }, [userId, exporting, showError, showNotice]);
 
   return (
     <Screen edges={['bottom', 'left', 'right']}>
@@ -63,6 +98,21 @@ export default function BackupRestoreScreen() {
           />
         </SettingsGroup>
 
+        <SettingsGroup accent={accent} label="Full Export">
+          <SettingsRow
+            accent={accent}
+            icon="download-outline"
+            title="Full ZIP Export"
+            value={exporting ? 'Building…' : ''}
+            detail="One ZIP: Excel with masters ON + full backup + attachments"
+            onPress={
+              exporting
+                ? undefined
+                : pressExclusive(zipLockRef.current, onFullZipExport)
+            }
+          />
+        </SettingsGroup>
+
         <View style={styles.softNote}>
           <Text style={styles.softNoteText}>
             Offline tip: export periodically via Excel or Full backup. Attachment
@@ -72,6 +122,7 @@ export default function BackupRestoreScreen() {
           </Text>
         </View>
       </ScrollView>
+      {noticeDialog}
     </Screen>
   );
 }
@@ -79,7 +130,7 @@ export default function BackupRestoreScreen() {
 const styles = StyleSheet.create({
   pad: {
     paddingTop: space[8],
-    paddingBottom: space[32],
+    paddingBottom: layout.screenBottomPadding,
   },
   softNote: {
     marginTop: space[16],

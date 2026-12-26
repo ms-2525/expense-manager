@@ -93,6 +93,7 @@ import {
   CASHBACK_RATES_HEADERS,
   CATEGORIES_HEADERS,
   MASTER_SHEET_ACCOUNTS,
+  MASTER_SHEET_ACCOUNT_TYPES,
   MASTER_SHEET_BILL_TRACKERS,
   MASTER_SHEET_BUDGETS,
   MASTER_SHEET_RECURRING,
@@ -104,6 +105,8 @@ import {
   MASTER_SHEET_SUBCATEGORIES,
   MASTER_SHEET_TAGS,
   NAMED_ICON_MASTER_HEADERS,
+  PAYEES_EXPORT_HEADERS,
+  PAYEES_TEMPLATE_HEADERS,
   SUBCATEGORIES_HEADERS,
   TAGS_HEADERS,
 } from '../masterHeaders';
@@ -156,10 +159,12 @@ describe('buildTemplateWorkbook', () => {
     ]);
 
     expect(wb.getWorksheet(MASTER_SHEET_ACCOUNTS)).toBeUndefined();
+    expect(wb.getWorksheet(MASTER_SHEET_ACCOUNT_TYPES)).toBeUndefined();
     expect(wb.getWorksheet(MASTER_SHEET_BILL_TRACKERS)).toBeUndefined();
     expect(wb.getWorksheet(MASTER_SHEET_RECURRING)).toBeUndefined();
     expect(wb.getWorksheet(MASTER_SHEET_BUDGETS)).toBeUndefined();
     expect([...MASTER_SHEET_NAMES]).not.toContain(MASTER_SHEET_ACCOUNTS);
+    expect([...MASTER_SHEET_NAMES]).not.toContain(MASTER_SHEET_ACCOUNT_TYPES);
     expect([...MASTER_SHEET_NAMES]).not.toContain(MASTER_SHEET_BILL_TRACKERS);
     expect([...MASTER_SHEET_NAMES]).not.toContain(MASTER_SHEET_RECURRING);
     expect([...MASTER_SHEET_NAMES]).not.toContain(MASTER_SHEET_BUDGETS);
@@ -185,7 +190,7 @@ describe('buildTemplateWorkbook', () => {
       ...TAGS_HEADERS,
     ]);
     expect(headerRow(wb.getWorksheet(MASTER_SHEET_PAYEES))).toEqual([
-      ...NAMED_ICON_MASTER_HEADERS,
+      ...PAYEES_TEMPLATE_HEADERS,
     ]);
     expect(headerRow(wb.getWorksheet(MASTER_SHEET_CASHBACK_RATES))).toEqual([
       ...CASHBACK_RATES_HEADERS,
@@ -195,6 +200,36 @@ describe('buildTemplateWorkbook', () => {
     expect(txHeaders).toEqual([...IMPORT_HEADERS]);
     for (const forbidden of FORBIDDEN_IMPORT_HEADERS) {
       expect(txHeaders).not.toContain(forbidden);
+    }
+  });
+
+  it('Payees template has Aliases but no export-only Sort Order column', () => {
+    const wb = buildTemplateWorkbook() as unknown as {
+      getWorksheet: (name: string) => {
+        getRow: (n: number) => { getCell: (i: number) => { value: unknown } };
+      };
+    };
+
+    expect([...PAYEES_TEMPLATE_HEADERS]).toEqual(['Name', 'Icon', 'Aliases']);
+    expect([...PAYEES_EXPORT_HEADERS]).toEqual([
+      'Name',
+      'Icon',
+      'Aliases',
+      'Sort Order',
+    ]);
+    const payees = headerRow(wb.getWorksheet(MASTER_SHEET_PAYEES));
+    expect(payees).toEqual(['Name', 'Icon', 'Aliases']);
+    expect(payees).not.toContain('Sort Order');
+
+    for (const name of [
+      MASTER_SHEET_CATEGORIES,
+      MASTER_SHEET_SUBCATEGORIES,
+      MASTER_SHEET_PAYMENT_MODES,
+      MASTER_SHEET_TAGS,
+      MASTER_SHEET_PAYEES,
+      MASTER_SHEET_CASHBACK_RATES,
+    ]) {
+      expect(headerRow(wb.getWorksheet(name))).not.toContain('Sort Order');
     }
   });
 

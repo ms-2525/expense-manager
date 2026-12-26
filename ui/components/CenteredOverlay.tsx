@@ -41,6 +41,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppPressable } from '@/ui/components/AppPressable';
 
+import { OverlayContentReadyProvider } from '@/ui/components/overlayContentReady';
 import { overlayScrollMaxHeight } from '@/ui/components/overlayScrollMaxHeight';
 import {
   imeHeightOpen,
@@ -101,6 +102,11 @@ export type CenteredOverlayProps = {
   /** When false, backdrop taps do not dismiss (e.g. busy dialogs). */
   dismissOnBackdrop?: boolean;
   /**
+   * Single-field popups: keep an already-open keyboard instead of hiding it
+   * while the sheet enters (the autofocus field takes over the same IME).
+   */
+  keepKeyboardOnOpen?: boolean;
+  /**
    * `sheet` — pickers / editors (default).
    * `dialog` — blocking confirms & notices (fade only).
    */
@@ -116,6 +122,7 @@ export function CenteredOverlay({
   edgePaddingHorizontal = EDGE_PAD,
   footer,
   dismissOnBackdrop = true,
+  keepKeyboardOnOpen = false,
   motionVariant = 'sheet',
   scrollRef,
   onScroll,
@@ -139,6 +146,11 @@ export function CenteredOverlay({
   const [openVisible, setOpenVisible] = useState(visible);
   const enterStartedAtRef = useRef<number | null>(null);
   const enterResetPendingRef = useRef(false);
+  const enterReadyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const pendingImeHeightRef = useRef<number | null>(null);
+  const [contentReady, setContentReady] = useState(() => !waitForNativeShow);
   const enterProgress = useSharedValue(waitForNativeShow ? 0 : 1);
   const { mounted } = useOverlayMount(visible);
   const travelPx = motionVariant === 'sheet' ? motionDistance.card : 0;
@@ -156,12 +168,19 @@ export function CenteredOverlay({
 
   if (visible !== openVisible) {
     setOpenVisible(visible);
-    setKeyboardHeight(0);
+    const metricsHeight = Keyboard.metrics()?.height;
+    setKeyboardHeight(
+      visible && keepKeyboardOnOpen && imeHeightOpen(metricsHeight)
+        ? metricsHeight
+        : 0,
+    );
     if (visible) {
       setSheetLayoutReady(
         sheetLayoutReadyOnOpen(motionVariant, Keyboard.metrics()?.height),
       );
       setNativeWindowShown(!waitForNativeShow);
+      setContentReady(!waitForNativeShow);
+      pendingImeHeightRef.current = null;
       // Reanimated forbids shared-value writes during render — the layout
       // effect below applies the reset before paint, before the card's first
       // onLayout. `startEnterMotion` waits while this flag is set.
@@ -180,9 +199,9 @@ export function CenteredOverlay({
   }, [visible, waitForNativeShow, enterProgress]);
 
   useLayoutEffect(() => {
-    if (!visible || motionVariant !== 'sheet') return;
+    if (!visible || motionVariant !== 'sheet' || keepKeyboardOnOpen) return;
     Keyboard.dismiss();
-  }, [visible, motionVariant]);
+  }, [visible, motionVariant, keepKeyboardOnOpen]);
 
   useLayoutEffect(() => {
     if (visible || !mounted) return;
@@ -203,6 +222,11 @@ export function CenteredOverlay({
   useEffect(() => {
     if (!visible) {
       enterStartedAtRef.current = null;
+      pendingImeHeightRef.current = null;
+      if (enterReadyTimerRef.current != null) {
+        clearTimeout(enterReadyTimerRef.current);
+        enterReadyTimerRef.current = null;
+      }
       return;
     }
 
@@ -214,6 +238,7 @@ export function CenteredOverlay({
     const onImeShow = Keyboard.addListener(showEvent, (e) => {
       const h = e.endCoordinates?.height;
       if (!imeHeightOpen(h)) return;
+      pendingImeHeightRef.current = h;
       if (
         overlayIgnoresImeResize(
           enterStartedAtRef.current,
@@ -223,9 +248,11 @@ export function CenteredOverlay({
       ) {
         return;
       }
+      pendingImeHeightRef.current = null;
       setKeyboardHeight(h);
     });
     const onImeHide = Keyboard.addListener(hideEvent, () => {
+      pendingImeHeightRef.current = null;
       setKeyboardHeight(0);
       if (motionVariant === 'sheet') {
         setSheetLayoutReady(true);
@@ -235,6 +262,10 @@ export function CenteredOverlay({
     return () => {
       onImeShow.remove();
       onImeHide.remove();
+      if (enterReadyTimerRef.current != null) {
+        clearTimeout(enterReadyTimerRef.current);
+        enterReadyTimerRef.current = null;
+      }
     };
   }, [visible, motionVariant]);
 
@@ -266,6 +297,16 @@ export function CenteredOverlay({
     onDismiss();
   }
 
+  const settleContent = () => {
+    enterReadyTimerRef.current = null;
+    setContentReady(true);
+    const metricsHeight = Keyboard.metrics()?.height;
+    const pendingHeight = pendingImeHeightRef.current;
+    pendingImeHeightRef.current = null;
+    if (imeHeightOpen(metricsHeight)) setKeyboardHeight(metricsHeight);
+    else if (imeHeightOpen(pendingHeight)) setKeyboardHeight(pendingHeight);
+  };
+
   const startEnterMotion = () => {
     if (!visible) return;
     // Never start before the open-reset layout effect lands (that write would
@@ -285,6 +326,10 @@ export function CenteredOverlay({
       duration: enterDurationMs,
       easing: motionEasing.enter,
     });
+    if (enterReadyTimerRef.current != null) {
+      clearTimeout(enterReadyTimerRef.current);
+    }
+    enterReadyTimerRef.current = setTimeout(settleContent, enterDurationMs);
   };
 
   useEffect(() => {
@@ -316,6 +361,7 @@ export function CenteredOverlay({
           backdrop dismiss) needs its own root inside Modal or taps feel dead.
         */}
         <GestureHandlerRootView style={styles.ghRoot}>
+          <OverlayContentReadyProvider value={visible && contentReady}>
           <View
             collapsable={false}
             style={[
@@ -417,6 +463,7 @@ export function CenteredOverlay({
               </>
             ) : null}
           </View>
+          </OverlayContentReadyProvider>
         </GestureHandlerRootView>
       </Modal>
     </OverlayPortal>

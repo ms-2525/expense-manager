@@ -521,7 +521,7 @@ class SmsLiveReceiver : BroadcastReceiver() {
     )
 
     private const val TIME_TAIL =
-      "(?:(?:\\\\s+|\\\\s*[,;]\\\\s*)(\\\\d{1,2}:\\\\d{2}\\\\s*[AaPp]\\\\.?\\\\s*\\\\.?\\\\s*[Mm]\\\\.?|\\\\d{1,2}:\\\\d{2}(?::\\\\d{2})?))?"
+      "(?:(?:\\\\s+|\\\\s*[,;]\\\\s*)((?:\\\\d{1,2}:\\\\d{2}(?::\\\\d{2})?|\\\\d{6}|\\\\d{3,4})\\\\s*[AaPp]\\\\.?\\\\s*\\\\.?\\\\s*[Mm]\\\\.?|\\\\d{1,2}:\\\\d{2}(?::\\\\d{2})?|\\\\d{6}|\\\\d{3,4}))?"
 
     private fun collectDates(body: String, hits: MutableList<TrayWhenHit>) {
       scan(body, hits, 0, Regex("\\\\b(\\\\d{4})-(\\\\d{2})-(\\\\d{2})T(\\\\d{1,2}):(\\\\d{2})(?::\\\\d{2})?(?:[Zz]|[+-]\\\\d{2}:?\\\\d{2})?\\\\b")) { m ->
@@ -610,7 +610,7 @@ class SmsLiveReceiver : BroadcastReceiver() {
     private fun parseClock(raw: String?): String? {
       if (raw.isNullOrBlank()) return null
       val text = raw.trim()
-      val ampm = Regex("^(\\\\d{1,2}):(\\\\d{2})\\\\s*([AaPp])\\\\.?\\\\s*\\\\.?\\\\s*[Mm]\\\\.?$").find(text)
+      val ampm = Regex("^(\\\\d{1,2}):(\\\\d{2})(?::\\\\d{2})?\\\\s*([AaPp])\\\\.?\\\\s*\\\\.?\\\\s*[Mm]\\\\.?$").find(text)
       if (ampm != null) {
         var hour = ampm.groupValues[1].toIntOrNull() ?: return null
         val minute = ampm.groupValues[2].toIntOrNull() ?: return null
@@ -620,10 +620,31 @@ class SmsLiveReceiver : BroadcastReceiver() {
         if (!pm && hour == 12) hour = 0
         return String.format(Locale.US, "%02d:%02d", hour, minute)
       }
+      val compactAmpm = Regex("^(\\\\d{6}|\\\\d{3,4})\\\\s*([AaPp])\\\\.?\\\\s*\\\\.?\\\\s*[Mm]\\\\.?$").find(text)
+      if (compactAmpm != null) {
+        val rawDigits = compactAmpm.groupValues[1]
+        val digits = if (rawDigits.length == 6) rawDigits else rawDigits.padStart(4, '0')
+        var hour = digits.substring(0, 2).toIntOrNull() ?: return null
+        val minute = digits.substring(2, 4).toIntOrNull() ?: return null
+        if (hour !in 1..12 || minute !in 0..59) return null
+        val pm = compactAmpm.groupValues[2].equals("p", ignoreCase = true)
+        if (pm && hour < 12) hour += 12
+        if (!pm && hour == 12) hour = 0
+        return String.format(Locale.US, "%02d:%02d", hour, minute)
+      }
       val hm = Regex("^(\\\\d{1,2}):(\\\\d{2})(?::\\\\d{2})?$").find(text)
       if (hm != null) {
         val hour = hm.groupValues[1].toIntOrNull() ?: return null
         val minute = hm.groupValues[2].toIntOrNull() ?: return null
+        if (hour !in 0..23 || minute !in 0..59) return null
+        return String.format(Locale.US, "%02d:%02d", hour, minute)
+      }
+      val compactHm = Regex("^(\\\\d{6}|\\\\d{3,4})$").find(text)
+      if (compactHm != null) {
+        val rawDigits = compactHm.groupValues[1]
+        val digits = if (rawDigits.length == 6) rawDigits else rawDigits.padStart(4, '0')
+        val hour = digits.substring(0, 2).toIntOrNull() ?: return null
+        val minute = digits.substring(2, 4).toIntOrNull() ?: return null
         if (hour !in 0..23 || minute !in 0..59) return null
         return String.format(Locale.US, "%02d:%02d", hour, minute)
       }

@@ -386,7 +386,7 @@ export default function SmsInboxScreen() {
           }
           contentContainerStyle={[
             styles.listContent,
-            { paddingBottom: space[40] },
+            { paddingBottom: layout.screenBottomPadding },
           ]}
           ListEmptyComponent={
             <LedgerDaySectionListEmpty>

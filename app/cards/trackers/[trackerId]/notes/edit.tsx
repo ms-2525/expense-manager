@@ -9,6 +9,7 @@ import {
   type Href,
 } from 'expo-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useBufferedTextInput } from '@/ui/components/bufferedTextInput';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -89,6 +90,7 @@ export default function BillTrackerNotesEditScreen() {
   const [saving, setSaving] = useState(false);
   const [hadSavedNote, setHadSavedNote] = useState(false);
   const [body, setBody] = useState('');
+  const notesInput = useBufferedTextInput(body, setBody);
   const [attachmentDraft, setAttachmentDraft] = useState<AttachmentDraftItem[]>(
     [],
   );
@@ -289,8 +291,9 @@ export default function BillTrackerNotesEditScreen() {
     <Screen edges={['left', 'right']} contentStyle={styles.screenFlush}>
       <View style={[styles.body, { paddingBottom: footerPad }]}>
         <TextInput
-          value={body}
-          onChangeText={setBody}
+          ref={notesInput.inputRef}
+          defaultValue={notesInput.defaultValue}
+          onChangeText={notesInput.onChangeText}
           multiline
           textAlignVertical="top"
           placeholder="Type card notes…"

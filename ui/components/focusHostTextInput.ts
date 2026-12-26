@@ -34,6 +34,11 @@ function fieldIsFocused(input: HostTextInputHandle): boolean {
   return input.isFocused();
 }
 
+function keyboardIsUp(): boolean {
+  if (Keyboard.isVisible()) return true;
+  return imeHeightOpen(Keyboard.metrics()?.height);
+}
+
 /**
  * Focus `input` and keep asking Android until the keyboard shows.
  * Returns cancel (unmount / a newer request).
@@ -52,6 +57,11 @@ export function focusHostTextInput(
 
   if (Platform.OS !== 'android') {
     input.focus();
+    return () => {};
+  }
+
+  const keyboardAlreadyOpen = keyboardIsUp();
+  if (fieldIsFocused(input) && keyboardAlreadyOpen) {
     return () => {};
   }
 
@@ -101,6 +111,12 @@ export function focusHostTextInput(
       return;
     }
     input.focus();
+    // An already-open IME stays up when focus moves — no keyboardDidShow
+    // arrives, so treat the focused field as success instead of retrying.
+    if (keyboardAlreadyOpen && fieldIsFocused(input)) {
+      finish();
+      return;
+    }
     armShowWait();
   };
 

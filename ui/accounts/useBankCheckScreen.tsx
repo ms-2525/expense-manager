@@ -8,10 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import {
-  bankCheckAmountDraft,
-  bankCheckBalanceDate,
   bankCheckDateMark,
-  bankCheckEditorDateSeed,
   bankCheckEditorModel,
   compareBankBalance,
   type BankCheckEditorModel,
@@ -23,6 +20,7 @@ import {
 } from '@/domain/dates';
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
+  minorToAmountInput,
   parseAmountToMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
@@ -85,7 +83,6 @@ export function useBankCheckScreen(accountId: string | undefined) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [dateIso, setDateIso] = useState(todayIsoLocal);
   const [amountText, setAmountText] = useState('');
-  const [appBalanceMinor, setAppBalanceMinor] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [editorError, setEditorError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -146,14 +143,12 @@ export function useBankCheckScreen(accountId: string | undefined) {
           currencySymbol: nextPresentation.currencySymbol,
           amountDisplayFormat: nextPresentation.amountDisplayFormat,
         });
-        const dateMark = bankCheckDateMark(
-          bankCheckBalanceDate({
-            checkDate: day.checkDate,
-            transactionDates: snapshot.transactionDates,
-            openingAsOfDate: snapshot.account.openingAsOfDate,
-          }),
-          nextPresentation.dateDisplayFormat,
-        );
+        const dateMark = bankCheckDateMark({
+          checkDate: day.checkDate,
+          transactionDates: snapshot.transactionDates,
+          openingAsOfDate: snapshot.account.openingAsOfDate,
+          dateDisplayFormat: nextPresentation.dateDisplayFormat,
+        });
         return {
           id: day.id,
           checkDate: day.checkDate,
@@ -197,6 +192,7 @@ export function useBankCheckScreen(accountId: string | undefined) {
 
   const savedOnDate =
     days.find((day) => day.checkDate === dateIso)?.amountMinor ?? null;
+  const appBalanceMinor = balancesByDate.get(dateIso) ?? null;
 
   const model: BankCheckEditorModel = bankCheckEditorModel({
     checkDate: dateIso,
@@ -212,52 +208,29 @@ export function useBankCheckScreen(accountId: string | undefined) {
   const openAdd = useCallback(() => {
     if (!account) return;
     const date = defaultBankCheckDate(account.openingAsOfDate);
-    const seed = bankCheckEditorDateSeed({
-      dateIso: date,
-      days,
-      balancesByDate,
-      amountDisplayFormat: presentation.amountDisplayFormat,
-    });
+    const saved = days.find((day) => day.checkDate === date)?.amountMinor;
     setEditingId(null);
     setDateIso(date);
-    setAmountText(seed.amountText);
-    setAppBalanceMinor(seed.appBalanceMinor);
+    setAmountText(
+      saved == null
+        ? ''
+        : minorToAmountInput(saved, presentation.amountDisplayFormat),
+    );
     setEditorError(null);
     setEditorOpen(true);
-  }, [account, balancesByDate, days, presentation.amountDisplayFormat]);
+  }, [account, days, presentation.amountDisplayFormat]);
 
   const openEdit = useCallback(
     (day: BankCheckListDay) => {
       setEditingId(day.id);
       setDateIso(day.checkDate);
       setAmountText(
-        bankCheckAmountDraft({
-          amountText: '',
-          amountTouched: false,
-          savedAmountMinor: day.amountMinor,
-          amountDisplayFormat: presentation.amountDisplayFormat,
-        }),
+        minorToAmountInput(day.amountMinor, presentation.amountDisplayFormat),
       );
-      setAppBalanceMinor(day.appBalanceMinor);
       setEditorError(null);
       setEditorOpen(true);
     },
     [presentation.amountDisplayFormat],
-  );
-
-  const onChangeDate = useCallback(
-    (iso: string) => {
-      const seed = bankCheckEditorDateSeed({
-        dateIso: iso,
-        days,
-        balancesByDate,
-        amountDisplayFormat: presentation.amountDisplayFormat,
-      });
-      setDateIso(iso);
-      setAmountText(seed.amountText);
-      setAppBalanceMinor(seed.appBalanceMinor);
-    },
-    [balancesByDate, days, presentation.amountDisplayFormat],
   );
 
   const onChangeAmount = useCallback((value: string) => {
@@ -277,9 +250,7 @@ export function useBankCheckScreen(accountId: string | undefined) {
           accountId,
           requested,
         );
-        if (cancelled) return;
-        setAppBalanceMinor(minor);
-        if (minor == null) return;
+        if (cancelled || minor == null) return;
         setBalancesByDate((current) => {
           const next = new Map(current);
           next.set(requested, minor);
@@ -384,7 +355,7 @@ export function useBankCheckScreen(accountId: string | undefined) {
     reload: load,
     openAdd,
     openEdit,
-    onChangeDate,
+    onChangeDate: setDateIso,
     onChangeAmount,
     closeEditor: () => {
       if (!saving) setEditorOpen(false);

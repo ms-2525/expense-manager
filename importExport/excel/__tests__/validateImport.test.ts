@@ -275,6 +275,24 @@ describe('validateImport', () => {
     expect(result.rows[1]!.linkedTransactionId).toBeNull();
   });
 
+  it('keeps a single-child exported link one-way (no mutual cycle)', () => {
+    const headers = ['Transaction Id', ...IMPORT_HEADERS];
+    const parent = ['T-000100', ...goodExpenseRow()];
+    parent[parent.length - 1] = 'T-000101';
+    const child = ['T-000101', ...goodExpenseRow()];
+    child[child.length - 1] = 'T-000100';
+    const result = validateImport(
+      sheet([parent, child], headers),
+      baseContext({ displayIdToUuid: new Map() }),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows[0]!.linkedFileDisplayId).toBeNull();
+    expect(result.rows[0]!.linkedTransactionId).toBeNull();
+    expect(result.rows[1]!.linkedFileDisplayId).toBe('T-000100');
+    expect(result.rows[1]!.linkedTransactionId).toBeNull();
+  });
+
   it('prefers a Transaction Id in this file over the same live T-id', () => {
     const headers = ['Transaction Id', ...IMPORT_HEADERS];
     const parent = ['T-000001', ...goodExpenseRow()];
@@ -383,6 +401,7 @@ describe('validateImport', () => {
     child[col('Outflow Account')] = 'Cash';
     child[col('Category')] = 'Food';
     child[col('Linked Transaction Id')] = 'T-000100';
+    child[col('Linked Parent Id')] = 'T-000100';
     const result = validateImport(
       sheet([parent, child], headers),
       baseContext({ displayIdToUuid: new Map() }),
@@ -438,9 +457,226 @@ describe('validateImport', () => {
     expect(result.errors.some((e) => e.column === 'Remarks')).toBe(true);
   });
 
-  it('fails missing required headers', () => {
+  it('accepts a sheet that omits optional and unused type-specific columns', () => {
+    const headers = [
+      'Date',
+      'Type',
+      'Expense Amount',
+      'Outflow Account',
+      'Category',
+    ];
     const result = validateImport(
-      sheet([goodExpenseRow()], ['Date', 'Type']),
+      sheet([['2026-07-15', 'Expense', '100.50', 'Cash', 'Food']], headers),
+      baseContext(),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows[0]!.expenseAmountMinor).toBe(10050);
+    expect(result.rows[0]!.transactionTime).toBeNull();
+    expect(result.rows[0]!.tagIds).toEqual([]);
+  });
+
+  it('rejects cashback percent on a transfer row', () => {
+    const transfer = [
+      '2026-07-02',
+      '',
+      'Transfer',
+      '',
+      '',
+      '200',
+      'Bank',
+      'Cash',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '5',
+      '',
+    ];
+    const result = validateImport(sheet([transfer]), baseContext());
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(
+      result.errors.some(
+        (e) =>
+          e.column === 'Cashback Percent' &&
+          /Transfer cannot have cashback/i.test(e.message),
+      ),
+    ).toBe(true);
+  });
+
+  it('attributes account-role errors to the right column and reports transfer category once', () => {
+    const row = goodExpenseRow();
+    row[7] = 'Bank'; // inflow account on an expense row
+    const result = validateImport(sheet([row]), baseContext());
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(
+      result.errors.some(
+        (e) =>
+          e.column === 'Inflow Account' &&
+          /must not set an inflow account/i.test(e.message),
+      ),
+    ).toBe(true);
+
+    const transfer = [
+      '2026-07-02',
+      '',
+      'Transfer',
+      '',
+      '',
+      '200',
+      'Bank',
+      'Cash',
+      'Food',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+    ];
+    const transferResult = validateImport(sheet([transfer]), baseContext());
+    expect(transferResult.ok).toBe(false);
+    if (transferResult.ok) return;
+    expect(
+      transferResult.errors.filter((e) =>
+        /Transfer cannot have a category/i.test(e.message),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('reports invalid expense amount once without required noise', () => {
+    const row = goodExpenseRow();
+    row[4] = 'abc';
+    const result = validateImport(sheet([row]), baseContext());
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors.map((e) => e.column)).toEqual(['Expense Amount']);
+  });
+
+  it('maps wrong amount role to the offending column', () => {
+    const row = goodExpenseRow();
+    row[3] = '50'; // income amount on an expense row
+    const result = validateImport(sheet([row]), baseContext());
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors.some(
+      (e) =>
+        e.column === 'Income Amount' &&
+        /only use the expense amount/i.test(e.message),
+    )).toBe(true);
+  });
+
+  it('rejects self-links and duplicate Transaction Ids', () => {
+    const headers = ['Transaction Id', ...IMPORT_HEADERS];
+    const self = ['T-000001', ...goodExpenseRow()];
+    self[self.length - 1] = 'T-000001';
+    const selfResult = validateImport(
+      sheet([self], headers),
+      baseContext({ displayIdToUuid: new Map() }),
+    );
+    expect(selfResult.ok).toBe(false);
+    if (!selfResult.ok) {
+      expect(
+        selfResult.errors.some(
+          (e) =>
+            e.column === 'Linked Transaction Id' &&
+            /cannot link to itself/i.test(e.message),
+        ),
+      ).toBe(true);
+    }
+
+    const dupA = ['T-000100', ...goodExpenseRow()];
+    const dupB = ['T-000100', ...goodExpenseRow()];
+    const dupResult = validateImport(
+      sheet([dupA, dupB], headers),
+      baseContext({ displayIdToUuid: new Map() }),
+    );
+    expect(dupResult.ok).toBe(false);
+    if (!dupResult.ok) {
+      expect(
+        dupResult.errors.filter(
+          (e) =>
+            e.column === 'Transaction Id' &&
+            /Duplicate Transaction Id/i.test(e.message),
+        ),
+      ).toHaveLength(2);
+    }
+  });
+
+  it('preserves link direction from Linked Parent Id on export-shaped sheets', () => {
+    const headers = [...EXPORT_HEADERS];
+    const col = (name: (typeof EXPORT_HEADERS)[number]) =>
+      headers.indexOf(name);
+    const empty = (): unknown[] => headers.map(() => '');
+    const parent = empty();
+    parent[col('Transaction Id')] = 'T-000200'; // newer parent id
+    parent[col('Date')] = '2026-07-15';
+    parent[col('Type')] = 'Expense';
+    parent[col('Expense Amount')] = '100';
+    parent[col('Outflow Account')] = 'Cash';
+    parent[col('Category')] = 'Food';
+    // Parent row lists children in Linked Transaction Id for display only.
+    parent[col('Linked Transaction Id')] = 'T-000100';
+    const child = empty();
+    child[col('Transaction Id')] = 'T-000100'; // older child id
+    child[col('Date')] = '2026-07-15';
+    child[col('Type')] = 'Expense';
+    child[col('Expense Amount')] = '50';
+    child[col('Outflow Account')] = 'Cash';
+    child[col('Category')] = 'Food';
+    child[col('Linked Transaction Id')] = 'T-000200';
+    child[col('Linked Parent Id')] = 'T-000200';
+    const result = validateImport(
+      sheet([parent, child], headers),
+      baseContext({ displayIdToUuid: new Map() }),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows[0]!.linkedFileDisplayId).toBeNull();
+    expect(result.rows[1]!.linkedFileDisplayId).toBe('T-000200');
+  });
+
+  it('fails when a required Date or Type header is missing', () => {
+    const noDate = validateImport(
+      sheet([['Expense', '100.50', 'Cash', 'Food']], [
+        'Type',
+        'Expense Amount',
+        'Outflow Account',
+        'Category',
+      ]),
+      baseContext(),
+    );
+    expect(noDate.ok).toBe(false);
+    if (noDate.ok) return;
+    expect(noDate.errors[0]!.column).toBe('Date');
+
+    const noType = validateImport(
+      sheet([['2026-07-15', '100.50', 'Cash', 'Food']], [
+        'Date',
+        'Expense Amount',
+        'Outflow Account',
+        'Category',
+      ]),
+      baseContext(),
+    );
+    expect(noType.ok).toBe(false);
+    if (noType.ok) return;
+    expect(noType.errors[0]!.column).toBe('Type');
+  });
+
+  it('requires the type-specific amount column on the row', () => {
+    const result = validateImport(
+      sheet([['2026-07-15', 'Expense', 'Cash', 'Food']], [
+        'Date',
+        'Type',
+        'Outflow Account',
+        'Category',
+      ]),
       baseContext(),
     );
     expect(result.ok).toBe(false);

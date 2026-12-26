@@ -9,11 +9,11 @@ import {
 import { hasNativeLinearGradient } from '@/ui/components/hasNativeLinearGradient';
 import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
 import { resolvedTopSafeInset } from '@/ui/components/tabBarLayout';
+import { SwapFadeView } from '@/ui/motion';
 import {
   colors,
   layout,
   screenCanvasGradient,
-  space,
 } from '@/ui/theme/tokens';
 
 type ScreenEdge = 'top' | 'right' | 'bottom' | 'left';
@@ -70,13 +70,17 @@ export function Screen({
       style={StyleSheet.absoluteFill}
     />
   ) : null;
-  const tint =
-    canvasTint != null && canvasTint !== '' ? (
-      <View
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { backgroundColor: canvasTint }]}
-      />
-    ) : null;
+  const tint = (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <SwapFadeView swapKey={canvasTint ?? ''} style={StyleSheet.absoluteFill}>
+        {canvasTint ? (
+          <View
+            style={[StyleSheet.absoluteFill, { backgroundColor: canvasTint }]}
+          />
+        ) : null}
+      </SwapFadeView>
+    </View>
+  );
 
   if (scroll) {
     return (
@@ -123,6 +127,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: layout.screenHorizontalPadding,
-    paddingBottom: space[32],
+    paddingBottom: layout.screenBottomPadding,
   },
 });

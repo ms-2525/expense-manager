@@ -18,7 +18,8 @@ import {
   ProfileSettingLoadGate,
   useProfileSettingScreen,
 } from '@/ui/hooks/useProfileSettingScreen';
-import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
+import { MotionView } from '@/ui/motion';
+import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
 
 export default function CurrencySettingsScreen() {
   const [symbol, setSymbol] = useState('₹');
@@ -102,7 +103,11 @@ export default function CurrencySettingsScreen() {
             hint="Optional ISO-style code for Settings summary"
           />
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          {savedHint ? <Text style={styles.hint}>{savedHint}</Text> : null}
+          {savedHint ? (
+            <MotionView>
+              <Text style={styles.hint}>{savedHint}</Text>
+            </MotionView>
+          ) : null}
           <Button
             label={saving ? 'Saving…' : 'Save'}
             variant="success"
@@ -119,7 +124,7 @@ export default function CurrencySettingsScreen() {
 const styles = StyleSheet.create({
   pad: {
     paddingTop: space[12],
-    paddingBottom: space[40],
+    paddingBottom: layout.screenBottomPadding,
   },
   intro: {
     fontFamily: fonts.regular,

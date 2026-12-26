@@ -105,6 +105,29 @@ describe('TransactionFilterSheet Search… clear', () => {
     expect(src).not.toContain('placeholder="Search…"');
   });
 
+  it('defaults Search fields to all and toggles one off and on', () => {
+    const { tree, onApply } = renderSheet();
+    expect(chipByLabel(tree, 'Payee')?.props.accessibilityState).toEqual({
+      selected: true,
+    });
+
+    act(() => {
+      chipByLabel(tree, 'Payee')!.props.onPress();
+    });
+    expect(chipByLabel(tree, 'Payee')?.props.accessibilityState).toEqual({
+      selected: false,
+    });
+
+    act(() => {
+      chipByLabel(tree, 'Apply')!.props.onPress();
+    });
+    expect(onApply).toHaveBeenCalledWith(
+      expect.objectContaining({
+        searchFields: expect.not.arrayContaining(['payee']),
+      }),
+    );
+  });
+
   it('hides the X until something is typed', () => {
     const { tree } = renderSheet();
     expect(

@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import {
   Platform,
   StyleSheet,
@@ -13,6 +14,7 @@ import { useBufferedTextInput } from '@/ui/components/bufferedTextInput';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldStyles } from '@/ui/components/fieldStyles';
 import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
+import { MotionView } from '@/ui/motion';
 import { colors, fonts, fontSize, space, textStyles } from '@/ui/theme/tokens';
 
 type TextFieldProps = TextInputProps & {
@@ -49,6 +51,8 @@ type TextFieldProps = TextInputProps & {
   /** Optional settings gear on the field title (master pickers). */
   onGearPress?: () => void;
   gearAccessibilityLabel?: string;
+  /** Imperative focus handle for overlay autofocus (buffered input owns the ref). */
+  inputRef?: RefObject<TextInput | null>;
 };
 
 function noopChange(_text: string): void {}
@@ -72,6 +76,7 @@ export function TextField({
   editable = true,
   onGearPress,
   gearAccessibilityLabel,
+  inputRef,
   value,
   onChangeText,
   ...rest
@@ -79,7 +84,11 @@ export function TextField({
   const showListRow = listRowPreview || leadingEmoji != null;
   const emoji = leadingEmoji?.trim() ? leadingEmoji.trim() : null;
   const textValue = typeof value === 'string' ? value : '';
-  const buffered = useBufferedTextInput(textValue, onChangeText ?? noopChange);
+  const buffered = useBufferedTextInput(
+    textValue,
+    onChangeText ?? noopChange,
+    inputRef,
+  );
 
   return (
     <View style={[fieldStyles.wrap, dense && fieldStyles.wrapDense, containerStyle]}>
@@ -133,7 +142,11 @@ export function TextField({
           </Text>
         ) : null}
       </View>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? (
+        <MotionView>
+          <Text style={styles.error}>{error}</Text>
+        </MotionView>
+      ) : null}
     </View>
   );
 }

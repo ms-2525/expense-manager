@@ -154,4 +154,20 @@ describe('card tile pending colour', () => {
       );
     },
   );
+
+  it('hub tile header does not show the ledger outstanding beside the name', () => {
+    const tree = render(
+      <CardsHubCard
+        status={hubStatus(0)}
+        currencySymbol="₹"
+        dateDisplayFormat="DD-MM-YYYY"
+        amountDisplayFormat="indian"
+      />,
+    );
+    const moneyTexts = tree.root
+      .findAllByType(Text)
+      .map(textOf)
+      .filter((text) => text.startsWith('-₹'));
+    expect(moneyTexts).toEqual([]);
+  });
 });

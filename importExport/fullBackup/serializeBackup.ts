@@ -4,10 +4,17 @@
 
 import type { AppDatabase } from '@/storage/local';
 import { SCHEMA_VERSION } from '@/storage/local';
+import { runDbReadSnapshot } from '@/storage/local/dbWrite';
 
 import { computeCountsFromTables } from './summary';
 import { selectSqlForBackupTable } from './tableColumns';
-import { BACKUP_TABLE_KEYS, type BackupTableRows, type FullBackupCounts, type FullBackupFileV1 } from './types';
+import {
+  BACKUP_TABLE_KEYS,
+  FULL_BACKUP_FORMAT_VERSION,
+  type BackupTableRows,
+  type FullBackupCounts,
+  type FullBackupFileV1,
+} from './types';
 
 async function loadTable(
   db: AppDatabase,
@@ -22,11 +29,13 @@ export async function loadBackupTables(
   db: AppDatabase,
   userId: string,
 ): Promise<BackupTableRows> {
-  const tables: BackupTableRows = {};
-  for (const key of BACKUP_TABLE_KEYS) {
-    tables[key] = await loadTable(db, key, userId);
-  }
-  return tables;
+  return runDbReadSnapshot(db, async () => {
+    const tables: BackupTableRows = {};
+    for (const key of BACKUP_TABLE_KEYS) {
+      tables[key] = await loadTable(db, key, userId);
+    }
+    return tables;
+  });
 }
 
 export async function buildBackupSummary(
@@ -50,7 +59,7 @@ export async function serializeBackup(
   }
   const counts = computeCountsFromTables(tables);
   return {
-    formatVersion: 1,
+    formatVersion: FULL_BACKUP_FORMAT_VERSION,
     schemaVersion: SCHEMA_VERSION,
     exportedAt: exportedAt.toISOString(),
     counts,

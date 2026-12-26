@@ -8,21 +8,35 @@ import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
+import type { HubWarningKind } from '@/domain/creditCardStatus';
 import { colors, iconSize, radii, space } from '@/ui/theme/tokens';
 
 type CreditCardBadgeProps = {
   /** Home only — opens Cards for this account. Omit elsewhere (marker only). */
   onPress?: () => void;
+  /** Home credit-card warning triangle (orange due soon, red overdue). */
+  warning?: HubWarningKind | null;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 };
 
 export function CreditCardBadge({
   onPress,
-  accessibilityLabel = 'Credit card',
+  warning = null,
+  accessibilityLabel = warning === 'overdue'
+    ? 'Credit card overdue'
+    : warning === 'due_soon'
+      ? 'Credit card payment due'
+      : 'Credit card',
   style,
 }: CreditCardBadgeProps) {
-  const icon = (
+  const icon = warning ? (
+    <Ionicons
+      name="warning"
+      size={iconSize.tab}
+      color={warning === 'overdue' ? colors.moneyNegative : colors.accentOrange}
+    />
+  ) : (
     <Ionicons name="card-outline" size={iconSize.tab} color={colors.primaryInk} />
   );
 

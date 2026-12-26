@@ -19,6 +19,27 @@ import {
   type BudgetProjectInput,
 } from '../domain';
 import { budgetPeriodRangeCopy } from './budgetPeriodRange';
+import type { BudgetPaintCard } from './budgetPaint';
+
+/** Locate the current paint card (parent, child, or leftover) by id. */
+export function findBudgetPaintCard(
+  sections: readonly {
+    groups: readonly {
+      parent: BudgetPaintCard;
+      children: readonly BudgetPaintCard[];
+    }[];
+  }[],
+  id: string,
+): BudgetPaintCard | null {
+  for (const section of sections) {
+    for (const group of section.groups) {
+      if (group.parent.id === id) return group.parent;
+      const child = group.children.find((row) => row.id === id);
+      if (child) return child;
+    }
+  }
+  return null;
+}
 
 export type BudgetBreakupRow = {
   name: string;

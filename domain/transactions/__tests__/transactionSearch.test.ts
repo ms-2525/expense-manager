@@ -1,14 +1,18 @@
 import {
+  allTransactionSearchFields,
   buildLinkParticipantIds,
   categoryIdsNarrowedBySubcategories,
   countActiveFilterGroups,
   emptyTransactionSearchFilters,
+  hasCustomTransactionSearchFields,
   matchesTransactionNotesOrDisplayId,
   matchesTransactionSearch,
+  matchesTransactionSearchQuery,
   normalizeAmountRange,
   normalizeIsoDateRange,
   pruneSubcategoryIdsForCategories,
   searchLoadAccountId,
+  toggleTransactionSearchField,
   type TransactionSearchCandidate,
   type TransactionSearchFilters,
 } from '../transactionSearch';
@@ -797,6 +801,99 @@ describe('matchesTransactionSearch', () => {
         row,
         'milk',
         filters({ types: ['income'] }),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('search fields', () => {
+  const named = base({
+    displayId: 'T-000042',
+    remarks: 'Coffee shop milk',
+    amountMinor: -100000,
+    outflowAccountName: 'HDFC Bank',
+    categoryName: 'Food',
+    subcategoryName: 'Groceries',
+    payeeName: 'Swiggy',
+    paymentModeName: 'UPI',
+    tagNames: ['Office', 'Reimbursable'],
+    cashbackPercentBp: 500,
+  });
+
+  it('defaults to every field and toggles in canonical order', () => {
+    expect(emptyTransactionSearchFilters().searchFields).toEqual(
+      allTransactionSearchFields(),
+    );
+    expect(hasCustomTransactionSearchFields(allTransactionSearchFields())).toBe(
+      false,
+    );
+    const withoutPayee = toggleTransactionSearchField(
+      allTransactionSearchFields(),
+      'payee',
+    );
+    expect(withoutPayee).not.toContain('payee');
+    expect(hasCustomTransactionSearchFields(withoutPayee)).toBe(true);
+    expect(toggleTransactionSearchField(withoutPayee, 'payee')).toEqual(
+      allTransactionSearchFields(),
+    );
+  });
+
+  it('matches any selected field and skips deselected ones', () => {
+    const all = allTransactionSearchFields();
+    expect(matchesTransactionSearchQuery(named, 'HDFC', all)).toBe(true);
+    expect(matchesTransactionSearchQuery(named, 'Food', all)).toBe(true);
+    expect(matchesTransactionSearchQuery(named, 'Groceries', all)).toBe(true);
+    expect(matchesTransactionSearchQuery(named, 'Swiggy', all)).toBe(true);
+    expect(matchesTransactionSearchQuery(named, 'UPI', all)).toBe(true);
+    expect(matchesTransactionSearchQuery(named, 'Reimbursable', all)).toBe(true);
+    expect(matchesTransactionSearchQuery(named, '5%', all)).toBe(true);
+    expect(matchesTransactionSearchQuery(named, 'cashback', all)).toBe(true);
+    expect(matchesTransactionSearchQuery(named, 'HDFC Swiggy', all)).toBe(true);
+    expect(matchesTransactionSearchQuery(named, 'UPI', ['remarks'])).toBe(false);
+    expect(matchesTransactionSearchQuery(named, 'UPI', ['paymentMode'])).toBe(
+      true,
+    );
+    expect(matchesTransactionSearchQuery(named, 'anything', [])).toBe(false);
+    expect(matchesTransactionSearchQuery(named, '', [])).toBe(true);
+  });
+
+  it('matches amount with or without grouping commas', () => {
+    for (const q of ['1000', '1,000', '1,000.00', '1000.00']) {
+      expect(matchesTransactionSearchQuery(named, q, ['amount'])).toBe(true);
+    }
+    expect(matchesTransactionSearchQuery(named, '1,00,000', ['amount'])).toBe(
+      false,
+    );
+    const lakh = { ...named, amountMinor: -10000000 };
+    expect(matchesTransactionSearchQuery(lakh, '1,00,000', ['amount'])).toBe(
+      true,
+    );
+    expect(matchesTransactionSearchQuery(lakh, '100000', ['amount'])).toBe(true);
+    expect(matchesTransactionSearchQuery(lakh, '₹1,00,000', ['amount'])).toBe(
+      false,
+    );
+  });
+
+  it('counts custom search fields as an active filter group', () => {
+    expect(
+      countActiveFilterGroups(
+        filters({ searchFields: toggleTransactionSearchField(allTransactionSearchFields(), 'amount') }),
+      ),
+    ).toBe(1);
+    expect(
+      countActiveFilterGroups(
+        filters({ searchFields: allTransactionSearchFields() }),
+      ),
+    ).toBe(0);
+  });
+
+  it('main search uses the selected fields', () => {
+    expect(matchesTransactionSearch(named, 'Swiggy', filters())).toBe(true);
+    expect(
+      matchesTransactionSearch(
+        named,
+        'Swiggy',
+        filters({ searchFields: ['remarks', 'amount'] }),
       ),
     ).toBe(false);
   });

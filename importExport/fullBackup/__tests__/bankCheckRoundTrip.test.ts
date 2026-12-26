@@ -104,6 +104,17 @@ function seed() {
         updated_at: 't',
       },
     ],
+    account_types: [
+      {
+        user_id: deviceUser,
+        name: 'Bank',
+        is_system: 0,
+        is_credit_card: 0,
+        sort_order: 0,
+        created_at: 't',
+        updated_at: 't',
+      },
+    ],
     accounts: [
       {
         id: 'acc-1',

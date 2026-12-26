@@ -68,6 +68,7 @@ import { MasterScopeGateShell } from '@/ui/masters/MasterScopeGateShell';
 import {
   filterSubcategoryGroupsByQuery,
   flattenSubcategorySearchHits,
+  type SubcategorySearchHit,
 } from '@/ui/masters/filterManageListByQuery';
 import {
   SubcategoryGroupCard,
@@ -79,7 +80,7 @@ import type { StackPathSegment } from '@/ui/navigation/StackPathTitle';
 import { useAccountPathSegment } from '@/ui/navigation/useAccountPathTitle';
 import { useStackPathTitle } from '@/ui/navigation/useStackPathTitle';
 import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
-import { space } from '@/ui/theme/tokens';
+import { layout, space } from '@/ui/theme/tokens';
 
 type KindFilter = MasterKindFilter;
 
@@ -90,8 +91,28 @@ type EditorState =
 
 const getId = (row: Subcategory) => row.id;
 
+type SubHit = SubcategorySearchHit<Category, Subcategory>;
+
 function ignoreSearchListDrag() {
   // Search results are a flat static list — no reorder.
+}
+
+function subcategoryRowChrome(): 'custom' {
+  return 'custom';
+}
+
+function subcategoryHitKey(hit: SubHit): string {
+  return hit.sub.id;
+}
+
+function renderSubcategoryHitBody(hit: SubHit) {
+  return (
+    <ManageRowTitle
+      title={hit.sub.name}
+      icon={hit.sub.icon}
+      subtitle={hit.category.name}
+    />
+  );
 }
 
 export default function SubcategoriesScreen() {
@@ -305,6 +326,11 @@ export default function SubcategoriesScreen() {
     setEditCategoryId(row.categoryId);
     setEditor({ mode: 'edit', row });
   }, []);
+
+  const openEditHit = useCallback(
+    (hit: SubHit) => openEdit(hit.sub),
+    [openEdit],
+  );
 
   /**
    * New: all non-system categories (income + expense).
@@ -562,6 +588,8 @@ export default function SubcategoriesScreen() {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           removeClippedSubviews={false}
+          showsVerticalScrollIndicator={false}
+          overScrollMode="never"
         >
           {groups.length === 0 ? (
             <ManageListEmpty
@@ -594,18 +622,12 @@ export default function SubcategoriesScreen() {
               sortableEnabled={false}
               scrollableRef={scrollableRef}
               data={searchHits}
-              keyExtractor={(hit) => hit.sub.id}
+              keyExtractor={subcategoryHitKey}
               busy={busy}
               onDragEnd={ignoreSearchListDrag}
-              onPressItem={(hit) => openEdit(hit.sub)}
-              rowChrome={() => 'custom'}
-              renderBody={(hit) => (
-                <ManageRowTitle
-                  title={hit.sub.name}
-                  icon={hit.sub.icon}
-                  subtitle={hit.category.name}
-                />
-              )}
+              onPressItem={openEditHit}
+              rowChrome={subcategoryRowChrome}
+              renderBody={renderSubcategoryHitBody}
             />
           ) : (
             visibleGroups.map((g) => (
@@ -705,7 +727,7 @@ const styles = StyleSheet.create({
   },
   scroll: { flex: 1 },
   scrollContent: {
-    paddingBottom: space[32],
+    paddingBottom: layout.screenBottomPadding,
     gap: space[14],
   },
 });

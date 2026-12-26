@@ -28,6 +28,24 @@ describe('parseTimeToHm', () => {
   it('parses compact digits', () => {
     expect(parseTimeToHm('930')).toBe('09:30');
     expect(parseTimeToHm('0930')).toBe('09:30');
+    expect(parseTimeToHm('190000')).toBe('19:00');
+  });
+
+  it('parses 12-hour with seconds', () => {
+    expect(parseTimeToHm('07:00:00 PM')).toBe('19:00');
+    expect(parseTimeToHm('07:00:00PM')).toBe('19:00');
+    expect(parseTimeToHm('12:00:00 AM')).toBe('00:00');
+  });
+
+  it('parses compact 12-hour with AM/PM', () => {
+    expect(parseTimeToHm('0700PM')).toBe('19:00');
+    expect(parseTimeToHm('0700 PM')).toBe('19:00');
+    expect(parseTimeToHm('0700    pm')).toBe('19:00');
+    expect(parseTimeToHm('070000 PM')).toBe('19:00');
+    expect(parseTimeToHm('070000PM')).toBe('19:00');
+    expect(parseTimeToHm('1230AM')).toBe('00:30');
+    expect(parseTimeToHm('1230 PM')).toBe('12:30');
+    expect(parseTimeToHm('930am')).toBe('09:30');
   });
 
   it('parses 12-hour with AM/PM', () => {

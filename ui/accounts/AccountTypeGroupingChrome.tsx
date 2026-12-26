@@ -18,6 +18,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
+import { MotionView } from '@/ui/motion';
 import {
   FilterChipStrip,
   type FilterChipItem,
@@ -231,7 +232,7 @@ export function AccountTypeGroupSection({
           ) : null}
         </View>
       </AppPressable>
-      {collapsed ? null : <View style={styles.body}>{children}</View>}
+      {collapsed ? null : <MotionView style={styles.body}>{children}</MotionView>}
     </View>
   );
 }

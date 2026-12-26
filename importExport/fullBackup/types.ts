@@ -4,6 +4,20 @@
 
 export const FULL_BACKUP_FORMAT_VERSION = 1 as const;
 
+/** Earliest schema version that used the current `.embackup` format. */
+export const MIN_RESTORABLE_SCHEMA_VERSION = 16;
+
+/** ~64 MB cap before reading/parsing a backup file on a phone. */
+export const MAX_BACKUP_FILE_BYTES = 64 * 1024 * 1024;
+export const MAX_BACKUP_TABLE_ROWS = 200_000;
+export const MAX_BACKUP_CELL_CHARS = 1_000_000;
+
+export const BACKUP_TOO_LARGE_MESSAGE =
+  'Backup file is too large to restore on this device.';
+
+export const RESTORE_TOO_OLD_MESSAGE =
+  'This backup was made with an older app version that can no longer be restored.';
+
 /** Tables exported into `.embackup` (excludes `device_session` only). */
 export const BACKUP_TABLE_KEYS = [
   'user_profile',
@@ -77,6 +91,23 @@ export type FullBackupCounts = {
   smsMappings: number;
   /** Payee SMS aliases (features/smsPayeeAliases). */
   payeeAliases: number;
+  /** Credit-card cashback cap rules (features/cashbackCap). */
+  cashbackCapRules: number;
+  /** Saved bank match days (bank_check_days). */
+  bankCheckDays: number;
+  transactionAttachments: number;
+  accountNoteAttachments: number;
+  billTrackerNoteAttachments: number;
+  smsSyncState: number;
+  masterScopeSettings: number;
+  smsAccountKeywords: number;
+  recurringTemplateTags: number;
+  transactionTags: number;
+  billTrackerCycles: number;
+  billTrackerPayments: number;
+  billTrackerNotes: number;
+  cashbackCapRuleRates: number;
+  cashbackCapPeriodOverrides: number;
 };
 
 export type BackupTableRows = Partial<

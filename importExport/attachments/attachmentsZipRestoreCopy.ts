@@ -23,6 +23,13 @@ export function attachmentsZipPartialWriteMessage(
   return `Attachments restore stopped after ${landed} of ${total} files. This is not a complete restore.`;
 }
 
+export function attachmentsZipWriteFailedMessage(rolledBack: boolean): string {
+  if (rolledBack) {
+    return 'Could not write attachments to this phone. No files were written; existing files were kept.';
+  }
+  return 'Could not write attachments to this phone, and some files may be incomplete. Check your attachments and try again.';
+}
+
 export function attachmentsZipSizeMismatchMessage(): string {
   return 'Invalid attachments backup: a file size does not match the manifest. No files were written.';
 }

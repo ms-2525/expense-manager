@@ -69,3 +69,23 @@ export async function withDbTransaction(
     throw error;
   }
 }
+
+/**
+ * Read several tables from one SQLite snapshot. Nested calls inside an open
+ * transaction reuse it so a combined export reads one consistent ledger.
+ */
+export async function runDbReadSnapshot<T>(
+  db: AppDatabase,
+  task: () => Promise<T>,
+): Promise<T> {
+  if (typeof db.isInTransactionSync === 'function' && db.isInTransactionSync()) {
+    return task();
+  }
+  return runDbWrite(async () => {
+    let result: T | undefined;
+    await withDbTransaction(db, async () => {
+      result = await task();
+    });
+    return result as T;
+  });
+}

@@ -231,20 +231,18 @@ export function SelectField({
   const showSearch = options.length >= searchThreshold;
 
   const listMaxHeight = useMemo(() => {
-    // Headers only when not searching — count unique section labels for height.
+    // Size from the unfiltered list so typing search does not resize the card.
     let headerCount = 0;
-    if (!isSearching) {
-      const seen = new Set<string>();
-      for (const o of filtered) {
-        if (o.sectionHeader && !seen.has(o.sectionHeader)) {
-          seen.add(o.sectionHeader);
-          headerCount += 1;
-        }
+    const seen = new Set<string>();
+    for (const o of options) {
+      if (o.sectionHeader && !seen.has(o.sectionHeader)) {
+        seen.add(o.sectionHeader);
+        headerCount += 1;
       }
     }
-    const count = filtered.length + headerCount + (allowNone ? 1 : 0);
+    const count = options.length + headerCount + (allowNone ? 1 : 0);
     return selectSheetListMaxHeight(count, windowHeight);
-  }, [filtered, allowNone, windowHeight, isSearching]);
+  }, [options, allowNone, windowHeight]);
 
   const openSheet = useCallback(() => {
     if (locked) return;
@@ -527,10 +525,11 @@ function SheetRow({
       accessibilityState={{ selected }}
       accessibilityLabel={a11yBits}
       onPress={onPress}
-      style={[
+      style={({ pressed }) => [
         styles.sheetRow,
         accentChrome,
         selected && !rowAccent ? styles.sheetRowSelected : null,
+        pressed && styles.pressed,
       ]}
     >
       <Text
@@ -715,5 +714,8 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textAlign: 'center',
     paddingVertical: space[20],
+  },
+  pressed: {
+    opacity: 0.85,
   },
 });

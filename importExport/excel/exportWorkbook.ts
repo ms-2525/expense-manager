@@ -40,6 +40,8 @@ export type ExportNameMaps = {
   outflowBalanceAfterMinor: Map<string, number>;
   /** transaction id → inflow account balance after this line */
   inflowBalanceAfterMinor: Map<string, number>;
+  /** recurring template id → template name */
+  recurringTemplateName: Map<string, string>;
 };
 
 function amountDisplay(minor: number): string | number {
@@ -73,7 +75,7 @@ function cashbackAmountDisplay(tx: Transaction): string | number {
  * 1 MB = 1024² bytes (same base as Settings attachments UI).
  */
 export function formatAttachmentBytesAsMb(totalBytes: number): string {
-  if (!Number.isFinite(totalBytes) || totalBytes <= 0) return '';
+  if (!Number.isFinite(totalBytes) || totalBytes < 0) return '';
   return (totalBytes / (1024 * 1024)).toFixed(2);
 }
 
@@ -82,7 +84,7 @@ function attachmentBytesDisplay(
   txId: string,
 ): string {
   const total = map.get(txId);
-  if (total == null || total <= 0) return '';
+  if (total == null) return '';
   return formatAttachmentBytesAsMb(total);
 }
 
@@ -190,13 +192,20 @@ export function buildExportWorkbook(
       tags,
       tx.payeeId ? (names.payeeName.get(tx.payeeId) ?? '') : '',
       tx.remarks ?? '',
-      tx.cashbackPercentBp == null
+      tx.cashbackPercentBp == null || tx.type === 'transfer'
         ? ''
         : formatBpAsPercent(tx.cashbackPercentBp),
       cashbackAmountDisplay(tx),
+      minorToDisplay(resolveRewardPointValuePaise(tx.rewardPointValuePaise)),
       linkedDisplay,
       tx.isReconciled ? 'Yes' : 'No',
       transactionStatusLabel(tx.status),
+      tx.recurringTemplateId
+        ? (names.recurringTemplateName.get(tx.recurringTemplateId) ?? '')
+        : '',
+      tx.linkedTransactionId
+        ? (names.displayIdByUuid.get(tx.linkedTransactionId) ?? '')
+        : '',
       tx.smsBody ?? '',
       attachments,
       attachmentBytesDisplay(names.attachmentBytesTotal, tx.id),

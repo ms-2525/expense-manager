@@ -129,7 +129,7 @@ import {
   RECURRING_PATTERN_OPTIONS,
   WEEKDAY_OPTIONS,
 } from '@/ui/recurring/patternLabels';
-import { colors, fonts, fontSize, moneyFlow, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, layout, moneyFlow, space } from '@/ui/theme/tokens';
 
 export type MasterScopeMap = Record<MasterType, MasterScope>;
 
@@ -735,7 +735,11 @@ export function RecurringTemplateForm({
       <View style={styles.scrollHost} collapsable={false}>
         <KeyboardAwareScroll
           style={[styles.flex, { backgroundColor: tint }]}
-          contentContainerStyle={styles.scroll}
+          contentContainerStyle={
+            readOnly
+              ? [styles.scroll, { paddingBottom: layout.screenBottomPadding }]
+              : styles.scroll
+          }
           extraScrollHeight={footerScrollClearance}
           keyboardShouldPersistTaps="handled"
         >

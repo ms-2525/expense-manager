@@ -23,6 +23,9 @@ jest.mock('@/ui/motion', () => {
     MotionView: ({ children }: { children: React.ReactNode }) => (
       <View>{children}</View>
     ),
+    SwapFadeView: ({ children }: { children: React.ReactNode }) => (
+      <View>{children}</View>
+    ),
   };
 });
 

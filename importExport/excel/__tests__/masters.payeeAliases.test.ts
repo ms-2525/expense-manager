@@ -66,6 +66,7 @@ function baseCtx(over: Partial<MastersImportContext> = {}): MastersImportContext
     paymentModeKeys: new Set(),
     tagKeys: new Set(),
     payeeKeys: new Set(),
+    payeePhraseKeys: new Set(),
     cashbackKeys: new Set(),
     fileName: 'test.xlsx',
     ...over,
@@ -73,8 +74,13 @@ function baseCtx(over: Partial<MastersImportContext> = {}): MastersImportContext
 }
 
 describe('Payees Aliases column (Excel masters)', () => {
-  it('Payees export headers end with Aliases', () => {
-    expect([...PAYEES_EXPORT_HEADERS]).toEqual(['Name', 'Icon', 'Aliases']);
+  it('Payees export headers end with Aliases and Sort Order', () => {
+    expect([...PAYEES_EXPORT_HEADERS]).toEqual([
+      'Name',
+      'Icon',
+      'Aliases',
+      'Sort Order',
+    ]);
   });
 
   it('export writes comma-separated aliases; blank when none', () => {
@@ -83,8 +89,13 @@ describe('Payees Aliases column (Excel masters)', () => {
       workbook,
       emptyMasterExportPayload({
         payees: [
-          { name: 'Amazon', icon: null, aliases: 'APL, AMAZON PAY' },
-          { name: 'Cafe', icon: '☕' },
+          {
+            name: 'Amazon',
+            icon: null,
+            aliases: 'APL, AMAZON PAY',
+            sortOrder: 0,
+          },
+          { name: 'Cafe', icon: '☕', sortOrder: 1 },
         ],
       }),
     );
@@ -92,23 +103,43 @@ describe('Payees Aliases column (Excel masters)', () => {
       rows: unknown[][];
     };
     expect(sheet.rows[0]).toEqual([...PAYEES_EXPORT_HEADERS]);
-    expect(sheet.rows[1]).toEqual(['Amazon', '', 'APL, AMAZON PAY']);
-    expect(sheet.rows[2]).toEqual(['Cafe', '☕', '']);
+    expect(sheet.rows[1]).toEqual(['Amazon', '', 'APL, AMAZON PAY', 0]);
+    expect(sheet.rows[2]).toEqual(['Cafe', '☕', '', 1]);
   });
 
-  it('import accepts the Aliases column and ignores its cells', () => {
+  it('import reads Aliases on new payees', () => {
     const sheets: RawMasterSheet[] = [
       {
         sheetName: MASTER_SHEET_PAYEES,
         headers: [...PAYEES_EXPORT_HEADERS],
-        rows: [['Amazon', '', 'APL, AMAZON PAY']],
+        rows: [['Amazon', '', 'APL, AMAZON PAY', 0]],
       },
     ];
     const result = validateMastersImport(sheets, baseCtx());
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.toCreate).toEqual([
-      { kind: 'payee', name: 'Amazon', icon: null },
+      {
+        kind: 'payee',
+        name: 'Amazon',
+        icon: null,
+        aliases: ['APL', 'AMAZON PAY'],
+      },
     ]);
+  });
+
+  it('import fails the file for an invalid alias', () => {
+    const sheets: RawMasterSheet[] = [
+      {
+        sheetName: MASTER_SHEET_PAYEES,
+        headers: [...PAYEES_EXPORT_HEADERS],
+        rows: [['Amazon', '', 'ab', 0]],
+      },
+    ];
+    const result = validateMastersImport(sheets, baseCtx());
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors[0]!.column).toBe('Aliases');
+    }
   });
 });

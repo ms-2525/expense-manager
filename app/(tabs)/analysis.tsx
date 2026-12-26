@@ -14,7 +14,6 @@ import {
 import { AnalysisOverview } from '@/ui/analysis/AnalysisOverview';
 import { AnalysisReportGallery } from '@/ui/analysis/AnalysisReportGallery';
 import { AnalysisScopeChrome } from '@/ui/analysis/AnalysisScopeChrome';
-import { AnalysisTransactionSheet } from '@/ui/analysis/AnalysisTransactionSheet';
 import {
   analysisAllCategoriesHref,
   analysisReportHref,
@@ -33,6 +32,7 @@ import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
 import { Screen } from '@/ui/components/Screen';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import { SwapFadeView } from '@/ui/motion';
 import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import { colors } from '@/ui/theme/tokens';
 
@@ -68,6 +68,15 @@ export default function AnalysisTabScreen() {
     error: data.error,
     rowCount: data.accounts.length,
   });
+  const overviewSwapKey = [
+    data.window.grain,
+    data.window.periods.map((p) => `${p.startIso}~${p.endIso}`).join(','),
+    data.window.customRange?.startIso ?? '',
+    data.window.customRange?.endIso ?? '',
+    state.flow,
+    state.accountId ?? '',
+    analysis.hideArchivedAccounts ? 1 : 0,
+  ].join('|');
 
   const hideArchivedHeader = (
     <HideArchivedAccountsHeaderButton
@@ -126,36 +135,26 @@ export default function AnalysisTabScreen() {
         style={localStyles.flex}
         contentContainerStyle={{ paddingBottom: tabBarScrollPad }}
         showsVerticalScrollIndicator={false}
+        overScrollMode="never"
         nestedScrollEnabled
         removeClippedSubviews={false}
         keyboardShouldPersistTaps="handled"
       >
-        <AnalysisOverview
-          categories={analysis.hubCategories}
-          flow={state.flow}
-          currencySymbol={data.currencySymbol}
-          amountDisplayFormat={data.amountDisplayFormat}
-          periodLabel={period0?.label ?? ''}
-          periodRange={period0?.range ?? ''}
-          onViewAllCategories={openAllCategories}
-          onCategoryPress={hubSheet.openCategory}
-          onSubcategoryPress={hubSheet.openSubcategory}
-        />
+        <SwapFadeView swapKey={overviewSwapKey}>
+          <AnalysisOverview
+            categories={analysis.hubCategories}
+            flow={state.flow}
+            currencySymbol={data.currencySymbol}
+            amountDisplayFormat={data.amountDisplayFormat}
+            periodLabel={period0?.label ?? ''}
+            periodRange={period0?.range ?? ''}
+            onViewAllCategories={openAllCategories}
+            onCategoryPress={hubSheet.openCategory}
+            onSubcategoryPress={hubSheet.openSubcategory}
+          />
+        </SwapFadeView>
         <AnalysisReportGallery openReport={openReport} />
       </ScrollView>
-
-      <AnalysisTransactionSheet
-        visible={hubSheet.sheet.visible}
-        title={hubSheet.sheet.title}
-        subtitle={hubSheet.sheet.subtitle}
-        currencySymbol={hubSheet.currencySymbol}
-        amountDisplayFormat={hubSheet.amountDisplayFormat}
-        dateDisplayFormat={hubSheet.dateDisplayFormat}
-        transactions={hubSheet.sheet.transactions}
-        onClose={hubSheet.closeSheet}
-        onReopen={hubSheet.reopenSheet}
-        onPressTransaction={hubSheet.openTransaction}
-      />
     </Screen>
   );
 }

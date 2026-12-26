@@ -59,7 +59,7 @@ import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { Toggle } from '@/ui/components/Toggle';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
-import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
 
 type Row = {
   id: string;
@@ -299,6 +299,8 @@ export function AttachmentsAllScreen() {
     <Screen edges={['bottom', 'left', 'right']}>
       <FlatList
         style={styles.listFill}
+        showsVerticalScrollIndicator={false}
+        overScrollMode="never"
         data={sorted}
         keyExtractor={(item) => item.id}
         extraData={`${wrapFullName}:${filterKey}:${sortKey}`}
@@ -469,7 +471,7 @@ const styles = StyleSheet.create({
     marginBottom: space[8],
   },
   listFill: { flex: 1 },
-  list: { paddingTop: space[8], paddingBottom: space[32], gap: space[8] },
+  list: { paddingTop: space[8], paddingBottom: layout.screenBottomPadding, gap: space[8] },
   errorWrap: {
     flex: 1,
     justifyContent: 'center',

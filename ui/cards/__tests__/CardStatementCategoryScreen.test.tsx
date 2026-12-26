@@ -75,10 +75,6 @@ jest.mock('@/ui/accounts/accountLedgerChrome', () => ({
   useAccountLedgerHeaderActions: () => undefined,
 }));
 
-jest.mock('@/ui/analysis/AnalysisTransactionSheet', () => ({
-  AnalysisTransactionSheet: () => null,
-}));
-
 jest.mock('@/ui/cards/CardStatementCashbackReportSheet', () => ({
   CardStatementCashbackReportSheet: () => null,
 }));

@@ -13,7 +13,6 @@ import {
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { FormFooter } from '@/ui/components/formFooterStyles';
 import { OverlayAutofocusField } from '@/ui/components/OverlayAutofocusField';
-import { useOverlayFieldReady } from '@/ui/components/overlaySheetReady';
 import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
 
 export function AttachmentRenameOverlay({
@@ -31,9 +30,6 @@ export function AttachmentRenameOverlay({
 }) {
   const [stem, setStem] = useState('');
   const [error, setError] = useState<string | null>(null);
-  // Single-field popup: keyboard opens by itself once the sheet has landed
-  // (shared gate — same for master Name, Add alias, Reversal amount).
-  const fieldReady = useOverlayFieldReady(visible);
   const ext = filenameExtension(originalFilename);
 
   useEffect(() => {
@@ -57,6 +53,7 @@ export function AttachmentRenameOverlay({
       onDismiss={() => {
         if (!busy) onCancel();
       }}
+      keepKeyboardOnOpen
       bodyStyle={selectSheetStyles.sheet}
       footer={
         <FormFooter
@@ -71,7 +68,6 @@ export function AttachmentRenameOverlay({
     >
       <Text style={selectSheetStyles.sheetTitle}>Rename file</Text>
       <OverlayAutofocusField
-        ready={fieldReady}
         label="Name"
         value={stem}
         onChangeText={(value) => {

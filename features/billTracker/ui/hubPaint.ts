@@ -49,7 +49,6 @@ export const BILL_TRACKER_HUB_CORNER_RIBBON = 'BILL';
 
 export type BillTrackerHubCardPaint = {
   status: CreditCardStatusResult;
-  hideOutstanding: true;
   cornerRibbon: typeof BILL_TRACKER_HUB_CORNER_RIBBON;
   lastDueMinor: number | null;
   lastPaidMinor: number | null;
@@ -124,7 +123,6 @@ export function billTrackerHubCardPaint(
 
   return {
     status,
-    hideOutstanding: true,
     cornerRibbon: BILL_TRACKER_HUB_CORNER_RIBBON,
     lastDueMinor: last ? facts.dueMinor : null,
     lastPaidMinor: last ? enteredPaymentSumMinor(last.payments) : null,

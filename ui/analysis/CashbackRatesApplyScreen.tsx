@@ -46,7 +46,6 @@ import {
   searchLoadAccountId,
   seedCashbackApplyFilters,
   snapCashbackPercentBp,
-  type TransactionSearchCandidate,
   type TransactionSearchFilters,
 } from '@/domain/transactions';
 import {
@@ -104,6 +103,7 @@ import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
+import { transactionSearchCandidateFromRow } from '@/ui/presentation/transactionSearchCandidate';
 import {
   searchEmptyBody,
   searchResultCountLabel,
@@ -129,37 +129,6 @@ function toLedgerLine(row: GlobalRecentTransaction): ApplyLedgerLine {
   return {
     ...row,
     deltaMinor: globalListDayDeltaMinor(row.type, row.amountMinor),
-  };
-}
-
-function toCandidate(
-  row: GlobalRecentTransaction,
-  archivedAccountIds: ReadonlySet<string>,
-): TransactionSearchCandidate {
-  const outflowArchived =
-    row.outflowAccountId != null && archivedAccountIds.has(row.outflowAccountId);
-  const inflowArchived =
-    row.inflowAccountId != null && archivedAccountIds.has(row.inflowAccountId);
-  return {
-    id: row.id,
-    displayId: row.displayId,
-    transactionDate: row.transactionDate,
-    type: row.type,
-    remarks: row.remarks,
-    amountMinor: row.amountMinor,
-    outflowAccountId: row.outflowAccountId,
-    inflowAccountId: row.inflowAccountId,
-    categoryId: row.categoryId,
-    subcategoryId: row.subcategoryId,
-    payeeId: row.payeeId,
-    paymentModeId: row.paymentModeId,
-    linkedTransactionId: row.linkedTransactionId,
-    isReconciled: row.isReconciled,
-    status: row.status,
-    tagIds: row.tagIds,
-    categoryIsInvestment: row.categoryIsInvestment,
-    touchesArchivedAccount: outflowArchived || inflowArchived,
-    cashbackPercentBp: row.cashbackPercentBp,
   };
 }
 
@@ -402,7 +371,7 @@ export function CashbackRatesApplyScreen() {
     return pool.filter((row) => {
       if (!cashbackApplyAcceptsType(row.type)) return false;
       return matchesTransactionSearch(
-        toCandidate(row, archivedAccountIds),
+        transactionSearchCandidateFromRow(row, archivedAccountIds),
         query,
         filters,
         linkParticipants,

@@ -1,6 +1,7 @@
 /**
- * Single-field overlay popups: no redundant tap (field autofocuses once the
- * sheet has landed), and no keyboard-behind-card (never focused on mount).
+ * Single-field overlay popups: the input stays mounted from the first frame
+ * (tappable immediately, visible through exit), and autofocus runs only after
+ * the enclosing overlay content is ready.
  */
 
 import React from 'react';
@@ -11,84 +12,95 @@ jest.mock('@expo/vector-icons', () => ({
   Ionicons: 'Ionicons',
 }));
 
-import {
-  OVERLAY_NATIVE_SHOW_FALLBACK_MS,
-  useOverlayFieldReady,
-} from '../overlaySheetReady';
+const mockFocusCancel = jest.fn();
+const mockFocusHostTextInput = jest.fn((_input: unknown) => mockFocusCancel);
+
+jest.mock('@/ui/components/focusHostTextInput', () => ({
+  focusHostTextInput: (input: unknown) =>
+    mockFocusHostTextInput(input),
+}));
+
+import { OverlayContentReadyProvider } from '../overlayContentReady';
 import { OverlayAutofocusField } from '../OverlayAutofocusField';
 
-describe('OverlayAutofocusField', () => {
-  it('holds layout without a focusable input while not ready', () => {
-    let tree: renderer.ReactTestRenderer;
-    act(() => {
-      tree = renderer.create(
+function renderField(
+  ready: boolean,
+  props: Partial<React.ComponentProps<typeof OverlayAutofocusField>> = {},
+) {
+  let tree!: renderer.ReactTestRenderer;
+  act(() => {
+    tree = renderer.create(
+      <OverlayContentReadyProvider value={ready}>
         <OverlayAutofocusField
-          ready={false}
           label="Name"
           value=""
           onChangeText={() => {}}
-        />,
-      );
-    });
-    expect(tree!.root.findAllByType(TextInput)).toHaveLength(0);
-    // Label still shows so the popup does not look empty while waiting.
-    expect(tree!.root.findByProps({ children: 'Name' })).toBeTruthy();
+          {...props}
+        />
+      </OverlayContentReadyProvider>,
+    );
   });
-
-  it('mounts an autofocused input once ready', () => {
-    let tree: renderer.ReactTestRenderer;
-    act(() => {
-      tree = renderer.create(
-        <OverlayAutofocusField
-          ready
-          label="Name"
-          value=""
-          onChangeText={() => {}}
-        />,
-      );
-    });
-    expect(tree!.root.findByType(TextInput).props.autoFocus).toBe(true);
-  });
-});
-
-function Probe({ visible }: { visible: boolean }) {
-  const ready = useOverlayFieldReady(visible);
-  return <>{ready ? 'ready' : 'waiting'}</>;
+  return tree;
 }
 
-describe('useOverlayFieldReady', () => {
+describe('OverlayAutofocusField', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    mockFocusHostTextInput.mockClear();
+    mockFocusCancel.mockClear();
   });
 
-  afterEach(() => {
-    jest.useRealTimers();
+  it('keeps the real field mounted (and tappable) before the overlay is ready', () => {
+    const tree = renderField(false);
+    const input = tree.root.findByType(TextInput);
+    expect(input.props.autoFocus).toBeUndefined();
+    expect(mockFocusHostTextInput).not.toHaveBeenCalled();
   });
 
-  it('flips after the overlay window-up fallback, and resets on close', () => {
-    let tree: renderer.ReactTestRenderer;
+  it('focuses through the Android-safe retry once the overlay content is ready', () => {
+    let tree!: renderer.ReactTestRenderer;
     act(() => {
-      tree = renderer.create(<Probe visible />);
+      tree = renderer.create(
+        <OverlayContentReadyProvider value={false}>
+          <OverlayAutofocusField label="Name" value="" onChangeText={() => {}} />
+        </OverlayContentReadyProvider>,
+      );
     });
-    expect(tree!.toJSON()).toBe('waiting');
+    expect(mockFocusHostTextInput).not.toHaveBeenCalled();
     act(() => {
-      jest.advanceTimersByTime(OVERLAY_NATIVE_SHOW_FALLBACK_MS);
+      tree.update(
+        <OverlayContentReadyProvider value>
+          <OverlayAutofocusField label="Name" value="" onChangeText={() => {}} />
+        </OverlayContentReadyProvider>,
+      );
     });
-    expect(tree!.toJSON()).toBe('ready');
-    act(() => {
-      tree!.update(<Probe visible={false} />);
-    });
-    expect(tree!.toJSON()).toBe('waiting');
+    expect(mockFocusHostTextInput).toHaveBeenCalledTimes(1);
+    expect(mockFocusHostTextInput).toHaveBeenCalledWith(expect.anything());
   });
 
-  it('stays waiting while the popup never opens', () => {
-    let tree: renderer.ReactTestRenderer;
+  it('cancels the focus retry when the overlay closes or unmounts', () => {
+    const tree = renderField(true);
+    expect(mockFocusHostTextInput).toHaveBeenCalledTimes(1);
     act(() => {
-      tree = renderer.create(<Probe visible={false} />);
+      tree.unmount();
     });
+    expect(mockFocusCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not focus a read-only field', () => {
+    renderField(true, { editable: false });
+    expect(mockFocusHostTextInput).not.toHaveBeenCalled();
+  });
+
+  it('is ready by default outside an overlay provider (unit tests / standalone)', () => {
+    let tree!: renderer.ReactTestRenderer;
     act(() => {
-      jest.advanceTimersByTime(OVERLAY_NATIVE_SHOW_FALLBACK_MS * 2);
+      tree = renderer.create(
+        <OverlayAutofocusField label="Name" value="" onChangeText={() => {}} />,
+      );
     });
-    expect(tree!.toJSON()).toBe('waiting');
+    expect(mockFocusHostTextInput).toHaveBeenCalledTimes(1);
+    act(() => {
+      tree.unmount();
+    });
   });
 });

@@ -44,6 +44,7 @@ import {
   OverlaySheetFooter,
   selectSheetStyles,
 } from '@/ui/components/selectSheetStyles';
+import { MotionView, useOverlayHandoff } from '@/ui/motion';
 import {
   colors,
   fonts,
@@ -266,6 +267,7 @@ export function AnalysisChrome({
   const [draftStart, setDraftStart] = useState(todayIsoLocal());
   const [draftEnd, setDraftEnd] = useState(todayIsoLocal());
   const [customError, setCustomError] = useState<string | null>(null);
+  const handoff = useOverlayHandoff();
   const [sheetOpenId, setSheetOpenId] =
     useState<Record<ChipSheetKey, number>>(EMPTY_SHEET_IDS);
 
@@ -640,7 +642,7 @@ export function AnalysisChrome({
           accessibilityLabel="Custom. Pick start and end · max 360 days"
           onPress={() => {
             setGrainOpen(false);
-            openCustomEditor();
+            handoff(true, openCustomEditor);
           }}
           style={[
             selectSheetStyles.sheetRow,
@@ -712,7 +714,9 @@ export function AnalysisChrome({
           onChangeIso={setDraftEnd}
         />
         {customError ? (
-          <Text style={styles.customError}>{customError}</Text>
+          <MotionView>
+            <Text style={styles.customError}>{customError}</Text>
+          </MotionView>
         ) : null}
       </CenteredOverlay>
     </>

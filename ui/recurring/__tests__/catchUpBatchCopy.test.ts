@@ -1,5 +1,6 @@
 import {
   catchUpBatchConfirmCopy,
+  catchUpClearedEmptyCopy,
   catchUpRowCancelCopy,
 } from '@/ui/recurring/catchUpBatchCopy';
 
@@ -28,6 +29,24 @@ describe('catchUpBatchConfirmCopy', () => {
     ]);
     expect(copy.message).toMatch(/skipped permanently/i);
     expect(copy.footnote).toMatch(/skip is saved/i);
+  });
+});
+
+describe('catchUpClearedEmptyCopy', () => {
+  it('keeps the neutral empty card when nothing was accepted here', () => {
+    const copy = catchUpClearedEmptyCopy(0);
+    expect(copy.icon).toBe('repeat-outline');
+    expect(copy.title).toBe('Nothing pending');
+  });
+
+  it('shows the created count inline in singular and plural', () => {
+    expect(catchUpClearedEmptyCopy(1).title).toBe(
+      'Created 1 recurring transaction',
+    );
+    const many = catchUpClearedEmptyCopy(3);
+    expect(many.title).toBe('Created 3 recurring transactions');
+    expect(many.icon).toBe('checkmark-circle-outline');
+    expect(many.actionLabel).toBe('Go back');
   });
 });
 

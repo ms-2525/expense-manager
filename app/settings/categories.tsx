@@ -5,7 +5,7 @@
  */
 
 import { useRouter, type Href } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   Keyboard,
   StyleSheet,
@@ -381,6 +381,30 @@ export default function CategoriesScreen() {
       ]
     : undefined;
 
+  const emptyList = useMemo(
+    () => (
+      <ManageListEmpty
+        searching={searching}
+        icon="grid-outline"
+        title={
+          kindFilter === 'all'
+            ? 'No categories yet'
+            : `No ${kindFilter} categories`
+        }
+        body={
+          kindFilter === 'all'
+            ? 'Add Food, Salary, or another group you spend or earn in.'
+            : 'Try All, or add a category of this kind.'
+        }
+        actionLabel="Add category"
+        onAction={() => {
+          if (!busy) openCreate();
+        }}
+      />
+    ),
+    [searching, kindFilter, busy, openCreate],
+  );
+
   const paint = listRefreshPaint({
     loading,
     error,
@@ -471,26 +495,7 @@ export default function CategoriesScreen() {
       <ManageSortableList
         data={visibleRows}
         sortableEnabled={!searchOpen}
-        empty={
-          <ManageListEmpty
-            searching={searching}
-            icon="grid-outline"
-            title={
-              kindFilter === 'all'
-                ? 'No categories yet'
-                : `No ${kindFilter} categories`
-            }
-            body={
-              kindFilter === 'all'
-                ? 'Add Food, Salary, or another group you spend or earn in.'
-                : 'Try All, or add a category of this kind.'
-            }
-            actionLabel="Add category"
-            onAction={() => {
-              if (!busy) openCreate();
-            }}
-          />
-        }
+        empty={emptyList}
         keyExtractor={getId}
         busy={busy}
         onDragEnd={onDragEnd}

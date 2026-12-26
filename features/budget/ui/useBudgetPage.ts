@@ -83,16 +83,27 @@ export type BudgetSectionView = {
   groups: BudgetPaintGroup[];
 };
 
-export function useBudgetPage(userId: string | null, enterReady: boolean) {
+export type BudgetPageSeed = {
+  flow?: BudgetFlow;
+  offsets?: Partial<Record<BudgetGrain, number>>;
+};
+
+export function useBudgetPage(
+  userId: string | null,
+  enterReady: boolean,
+  seed?: BudgetPageSeed,
+) {
   const { loading, setLoading, beginSoftLoad, markSoftPainted } =
     useSoftRefreshLoading();
   const [error, setError] = useState<string | null>(null);
-  const [flow, setFlowState] = useState<BudgetFlow>('expense');
+  const [flow, setFlowState] = useState<BudgetFlow>(seed?.flow ?? 'expense');
   const [offsets, setOffsets] = useState<Record<BudgetGrain, number>>(() =>
-    Object.fromEntries(BUDGET_GRAINS.map((g) => [g, 0])) as Record<
-      BudgetGrain,
-      number
-    >,
+    Object.fromEntries(
+      BUDGET_GRAINS.map((g) => {
+        const value = seed?.offsets?.[g];
+        return [g, typeof value === 'number' && Number.isFinite(value) ? value : 0];
+      }),
+    ) as Record<BudgetGrain, number>,
   );
   const [collapsedOverride, setCollapsedOverride] =
     useState<Set<BudgetGrain> | null>(null);

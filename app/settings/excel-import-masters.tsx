@@ -13,6 +13,8 @@ import {
 } from 'react-native';
 
 import {
+  MAX_IMPORT_DATA_ROWS,
+  MAX_MASTER_SHEET_ROWS,
   commitMastersImport,
   loadMastersImportContext,
   loadWorkbookFromUri,
@@ -31,6 +33,7 @@ import {
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { OutcomeFailedStep } from '@/ui/components/OutcomeFailedStep';
 import { Screen } from '@/ui/components/Screen';
+import { SwapFadeView } from '@/ui/motion';
 import {
   ExcelImportErrorsStep,
   ExcelImportPickStep,
@@ -109,7 +112,9 @@ export default function ExcelImportMastersScreen() {
     setStep('validating');
     try {
       const db = await openAppDatabase();
-      const workbook = await loadWorkbookFromUri(file.uri);
+      const workbook = await loadWorkbookFromUri(file.uri).catch(() => {
+        throw new Error(excelWorkbookOpenErrorMessage(file.name));
+      });
       const sheets = rawMasterSheetsFromWorkbook(workbook);
       const context = await loadMastersImportContext(db, userId, file.name);
       const result = validateMastersImport(sheets, context);
@@ -158,68 +163,72 @@ export default function ExcelImportMastersScreen() {
       edges={['bottom', 'left', 'right']}
       canvasTint={outcome ? outcomeWash(outcome) : undefined}
     >
-      {step === 'pick' || step === 'validating' ? (
-        <ExcelImportPickStep
-          file={file}
-          validating={step === 'validating'}
-          dropZoneIcon="📋"
-          dropZoneSubtitle={
-            '.xlsx · master sheets only\nTransactions sheet is ignored'
-          }
-          validatingTitle="Validating master sheets…"
-          validatingSubtitle="Create-missing only. No lists are written until validation and your confirm both pass."
-          rules={[
-            'Only Categories, Subcategories, Payment Modes, Tags, Payees, Cashback Rates',
-            'Create-missing: existing names (incl. Others) are skipped',
-            'Icon is its own column — never inside Name',
-            'Account-wise types with data rows fail the whole import',
-            'Max 150 data rows per master sheet',
-          ]}
-          spinnerColor={colors.btnWarningLabel}
-          onPick={() => void pickFile()}
-          onClear={() => {
-            clearFileKeepStep();
-            setValidated(null);
-          }}
-          onValidate={() => void runValidate()}
-          onCancel={() => router.back()}
-        />
-      ) : null}
+      <SwapFadeView swapKey={step} style={{ flex: 1 }}>
+        {step === 'pick' || step === 'validating' ? (
+          <ExcelImportPickStep
+            file={file}
+            validating={step === 'validating'}
+            dropZoneIcon="📋"
+            dropZoneSubtitle={
+              '.xlsx · master sheets only\nTransactions sheet is ignored'
+            }
+            validatingTitle="Validating master sheets…"
+            validatingSubtitle="Create-missing only. No lists are written until validation and your confirm both pass."
+            rules={[
+              'Only Categories, Subcategories, Payment Modes, Tags, Payees, Cashback Rates',
+              'Create-missing: existing names (incl. Others) are skipped',
+              'Icon is its own column — never inside Name',
+              'Payees may include Aliases (comma-separated, 3–80 chars); stored on create only',
+              'Tags cannot contain comma or semicolon; Cashback Percent must be > 0',
+              'Account-wise types with data rows fail the whole import',
+              `Max ${MAX_MASTER_SHEET_ROWS} data rows per master sheet`,
+            ]}
+            spinnerColor={colors.btnWarningLabel}
+            onPick={() => void pickFile()}
+            onClear={() => {
+              clearFileKeepStep();
+              setValidated(null);
+            }}
+            onValidate={() => void runValidate()}
+            onCancel={() => router.back()}
+          />
+        ) : null}
 
-      {step === 'errors' ? (
-        <ExcelImportErrorsStep
-          errorCount={errorCount}
-          errors={errors}
-          heroSubtitle="All-or-nothing for masters: fix the file, then pick it again. No partial list updates."
-          onRepick={() => void pickFile().then(() => setStep('pick'))}
-          onBack={() => setStep('pick')}
-        />
-      ) : null}
+        {step === 'errors' ? (
+          <ExcelImportErrorsStep
+            errorCount={errorCount}
+            errors={errors}
+            heroSubtitle="All-or-nothing for masters: fix the file, then pick it again. No partial list updates."
+            onRepick={() => void pickFile().then(() => setStep('pick'))}
+            onBack={() => setStep('pick')}
+          />
+        ) : null}
 
-      {step === 'preview' || step === 'committing' ? (
-        <PreviewStep
-          validated={validated!}
-          committing={step === 'committing'}
-          onConfirm={runCommit}
-          onCancel={resetAll}
-        />
-      ) : null}
+        {step === 'preview' || step === 'committing' ? (
+          <PreviewStep
+            validated={validated!}
+            committing={step === 'committing'}
+            onConfirm={runCommit}
+            onCancel={resetAll}
+          />
+        ) : null}
 
-      {step === 'failed' ? (
-        <OutcomeFailedStep
-          title="Import failed"
-          message="Nothing was saved. Please try again."
-          detail={failMessage}
-          onTryAgain={() => {
-            setFailMessage(null);
-            setStep(validated ? 'preview' : 'pick');
-          }}
-        />
-      ) : null}
+        {step === 'failed' ? (
+          <OutcomeFailedStep
+            title="Import failed"
+            message="Nothing was saved. Please try again."
+            detail={failMessage}
+            onTryAgain={() => {
+              setFailMessage(null);
+              setStep(validated ? 'preview' : 'pick');
+            }}
+          />
+        ) : null}
 
-      {step === 'success' && commitResult ? (
-        <SuccessStep result={commitResult} onDone={() => router.back()} />
-      ) : null}
+        {step === 'success' && commitResult ? (
+          <SuccessStep result={commitResult} onDone={() => router.back()} />
+        ) : null}
+      </SwapFadeView>
 
       {noticeDialog}
     </Screen>
@@ -333,7 +342,11 @@ function SuccessStep({
 
   return (
     <View style={excelImportWizardStyles.flex}>
-      <ScrollView contentContainerStyle={styles.successPad}>
+      <ScrollView
+        contentContainerStyle={styles.successPad}
+        showsVerticalScrollIndicator={false}
+        overScrollMode="never"
+      >
         <View style={styles.successRing}>
           <Text style={styles.successCheck}>✓</Text>
         </View>
@@ -486,7 +499,7 @@ const styles = StyleSheet.create({
   successPad: {
     paddingHorizontal: layout.screenHorizontalPadding,
     paddingTop: space[24],
-    paddingBottom: space[24],
+    paddingBottom: layout.screenBottomPadding,
     alignItems: 'stretch',
   },
   successRing: {

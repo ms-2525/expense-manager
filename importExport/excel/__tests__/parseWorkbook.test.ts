@@ -15,7 +15,7 @@ type FakeSheet = {
 
 function sheet(
   name: string,
-  header: string[],
+  header: unknown[],
   data: unknown[][] = [],
 ): FakeSheet {
   const rows: unknown[][] = [header, ...data];
@@ -117,5 +117,25 @@ describe('rawMasterSheetsFromWorkbook', () => {
     expect(sheets[0].rows).toEqual([['Food', 'Expense', '🍔']]);
     expect(sheets[1].rows).toEqual([['UPI', '📱']]);
     expect(sheets[2].rows).toEqual([[1.5]]);
+  });
+
+  it('unwraps rich-text headers and data cells', () => {
+    const wb = workbook([
+      sheet(
+        MASTER_SHEET_CATEGORIES,
+        [{ richText: [{ text: 'Na' }, { text: 'me' }] }, 'Kind', 'Icon'],
+        [
+          [
+            { richText: [{ text: 'Ama' }, { text: 'zon' }] },
+            'Expense',
+            { richText: [{ text: 'dY' }, { text: '"' }] },
+          ],
+        ],
+      ),
+    ]);
+    const sheets = rawMasterSheetsFromWorkbook(wb);
+    expect(sheets[0].headers).toEqual(['Name', 'Kind', 'Icon']);
+    expect(sheets[0].rows[0][0]).toBe('Amazon');
+    expect(sheets[0].rows[0][2]).toBe('dY"');
   });
 });

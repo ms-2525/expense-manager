@@ -25,8 +25,11 @@ function excelSerialToIso(serial: number): string {
   if (whole < 1 || whole > 2958465) {
     throw new DateFormatError('Excel date serial out of range.');
   }
-  // Excel epoch: day 0 = 1899-12-30 (accounts for 1900 leap bug for serial ≥ 60).
-  const utcMs = Date.UTC(1899, 11, 30) + whole * 86_400_000;
+  // Excel's fake 1900-02-29 means serials 1–59 are one day later than the
+  // 1899-12-30 epoch; serial 60+ uses the standard epoch.
+  const epochMs =
+    whole < 60 ? Date.UTC(1899, 11, 31) : Date.UTC(1899, 11, 30);
+  const utcMs = epochMs + whole * 86_400_000;
   const d = new Date(utcMs);
   if (!isValid(d)) {
     throw new DateFormatError('Invalid Excel date serial.');
@@ -42,25 +45,12 @@ function dateObjectToIso(value: Date): string {
   if (!isValid(value)) {
     throw new DateFormatError('Invalid date cell.');
   }
-  // ExcelJS / Excel may hand UTC midnight *or* device-local midnight.
-  // UTC midnight → UTC civil day (Excel serial). Otherwise local civil day
-  // so IST local-midnight Dates are not shifted back one day.
-  const utcMidnight =
-    value.getUTCHours() === 0 &&
-    value.getUTCMinutes() === 0 &&
-    value.getUTCSeconds() === 0 &&
-    value.getUTCMilliseconds() === 0;
-  if (utcMidnight) {
-    return partsToIso({
-      year: value.getUTCFullYear(),
-      month: value.getUTCMonth() + 1,
-      day: value.getUTCDate(),
-    });
-  }
+  // ExcelJS represents date cells as UTC instants (including date+time cells).
+  // Always read the UTC civil day so a time near midnight never shifts in IST.
   return partsToIso({
-    year: value.getFullYear(),
-    month: value.getMonth() + 1,
-    day: value.getDate(),
+    year: value.getUTCFullYear(),
+    month: value.getUTCMonth() + 1,
+    day: value.getUTCDate(),
   });
 }
 

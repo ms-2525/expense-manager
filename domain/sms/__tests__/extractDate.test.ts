@@ -120,6 +120,30 @@ describe('extractTransactionDate', () => {
       fromMessage('txn 31-Jul-26 02:30pm', '2026-07-31', '14:30');
     });
 
+    it('parses 12h HH:mm:ss PM with seconds', () => {
+      fromMessage('txn 08-07-2026 07:00:00 PM debited', '2026-07-08', '19:00');
+      fromMessage('txn 08-07-2026 07:00:00PM debited', '2026-07-08', '19:00');
+    });
+
+    it('parses 12h compact HHMMSS with any spacing before AM/PM', () => {
+      fromMessage('txn 08-07-2026 070000 PM debited', '2026-07-08', '19:00');
+      fromMessage('txn 08-07-2026 070000PM debited', '2026-07-08', '19:00');
+      fromMessage('txn 08-07-2026 070000    pm debited', '2026-07-08', '19:00');
+    });
+
+    it('parses 12h compact HHMM with any spacing before AM/PM', () => {
+      fromMessage('txn 08-07-2026 0700 PM debited', '2026-07-08', '19:00');
+      fromMessage('txn 08-07-2026 0700PM debited', '2026-07-08', '19:00');
+      fromMessage('txn 08-07-2026 1200AM debited', '2026-07-08', '00:00');
+      fromMessage('txn 08-07-2026 1200 PM debited', '2026-07-08', '12:00');
+    });
+
+    it('parses 24h compact HHMMSS and HHMM', () => {
+      fromMessage('txn 08-07-2026 190000 debited', '2026-07-08', '19:00');
+      fromMessage('txn 08-07-2026 1900 debited', '2026-07-08', '19:00');
+      fromMessage('txn 08-07-2026 07:00:00 debited', '2026-07-08', '07:00');
+    });
+
     it('returns null time when only date present', () => {
       fromMessage('txn 08-07-2026 debited', '2026-07-08', null);
     });

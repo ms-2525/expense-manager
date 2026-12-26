@@ -262,7 +262,7 @@ export function MasterAccountPicker({
 
   return (
     // Must scroll: account-type groups routinely exceed the viewport (cashback, tags, …).
-    // End inset comes from Screen scrollContent (space[32]) — do not pass flex:1
+    // End inset comes from Screen scrollContent (layout.screenBottomPadding) — do not pass flex:1
     // (pins height and blocks overflow).
     <Screen scroll edges={['left', 'right', 'bottom']}>
       {error ? <Text style={styles.refreshError}>{error}</Text> : null}

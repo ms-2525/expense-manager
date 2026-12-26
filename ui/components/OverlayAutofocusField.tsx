@@ -1,58 +1,34 @@
-import type { ComponentProps } from 'react';
-import { View } from 'react-native';
+import { useEffect, useRef, type ComponentProps } from 'react';
+import type { TextInput } from 'react-native';
 
-import { FieldLabel } from '@/ui/components/FieldLabel';
-import { fieldStyles } from '@/ui/components/fieldStyles';
+import { focusHostTextInput } from '@/ui/components/focusHostTextInput';
+import { useOverlayContentReady } from '@/ui/components/overlayContentReady';
 import { TextField } from '@/ui/components/TextField';
 
-type Props = ComponentProps<typeof TextField> & {
-  /**
-   * Gate from `useOverlayFieldReady` — the field mounts (autofocused) only
-   * when true. Before that a same-size shell + label holds the layout so
-   * nothing jumps when the real field mounts.
-   */
-  ready: boolean;
-};
+type Props = Omit<ComponentProps<typeof TextField>, 'autoFocus' | 'inputRef'>;
 
 /**
  * Single-field overlay popup input (master Name, Rename file, Add alias,
- * Reversal amount). Mount-gated autofocus: focusing on mount fires the IME
- * inside the overlay's resize lock (card lands behind the keyboard), while
- * never focusing forces a redundant tap. The `ready` gate (from
- * `useOverlayFieldReady`) lands the keyboard event after the lock.
+ * Reversal amount). The field stays mounted from the first frame so a tap
+ * works immediately and the exit animation keeps showing its text. Once the
+ * enclosing `CenteredOverlay` has finished its enter motion, focus runs
+ * through `focusHostTextInput` (Android drops a single focus after Modals).
  *
  * Search sheets, multi-field forms, and wheel pickers must NOT use this —
  * they deliberately keep the keyboard down.
  */
-export function OverlayAutofocusField({ ready, ...fieldProps }: Props) {
-  if (!ready) {
-    const {
-      label,
-      hint,
-      hintColor,
-      hintBullet,
-      required,
-      onGearPress,
-      gearAccessibilityLabel,
-      dense,
-      containerStyle,
-    } = fieldProps;
-    return (
-      <View
-        style={[fieldStyles.wrap, dense && fieldStyles.wrapDense, containerStyle]}
-      >
-        <FieldLabel
-          label={label}
-          hint={hint}
-          hintColor={hintColor}
-          hintBullet={hintBullet}
-          required={required}
-          onGearPress={onGearPress}
-          gearAccessibilityLabel={gearAccessibilityLabel}
-        />
-        <View style={fieldStyles.shell} />
-      </View>
-    );
-  }
-  return <TextField autoFocus {...fieldProps} />;
+export function OverlayAutofocusField(fieldProps: Props) {
+  const ready = useOverlayContentReady();
+  const inputRef = useRef<TextInput | null>(null);
+  const editable = fieldProps.editable !== false;
+
+  useEffect(() => {
+    if (!ready || !editable) return;
+    const input = inputRef.current;
+    if (!input) return;
+    if (typeof input.isFocused === 'function' && input.isFocused()) return;
+    return focusHostTextInput(input);
+  }, [ready, editable]);
+
+  return <TextField {...fieldProps} inputRef={inputRef} />;
 }

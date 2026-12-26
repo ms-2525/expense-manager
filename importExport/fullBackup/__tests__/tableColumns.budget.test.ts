@@ -44,6 +44,19 @@ describe('full backup budgets table', () => {
     ]);
     expect(ordered.map((row) => row.id)).toEqual(['groc', 'fruit', 'milk']);
   });
+
+  it('inserts linked transactions after the transaction they point at', () => {
+    const ordered = orderRowsForInsert('transactions', [
+      { id: 'child', linked_transaction_id: 'parent' },
+      { id: 'other', linked_transaction_id: null },
+      { id: 'parent', linked_transaction_id: null },
+      { id: 'grandchild', linked_transaction_id: 'child' },
+    ]);
+    const ids = ordered.map((row) => row.id);
+    expect(ids.indexOf('parent')).toBeLessThan(ids.indexOf('child'));
+    expect(ids.indexOf('child')).toBeLessThan(ids.indexOf('grandchild'));
+    expect(ids).toHaveLength(4);
+  });
 });
 
 describe('full backup bill tracker tables', () => {

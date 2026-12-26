@@ -1,8 +1,14 @@
 import { commitMastersImport } from '../commitMastersImport';
 import type { MasterCreateCandidate } from '../validateMastersImport';
 import type { AppDatabase } from '@/storage/local';
+import { createPayee } from '@/storage/local';
+import { replacePayeeAliases } from '@/features/smsPayeeAliases/storage/store';
 
 const createdNames: string[] = [];
+
+jest.mock('@/features/smsPayeeAliases/storage/store', () => ({
+  replacePayeeAliases: jest.fn(async () => []),
+}));
 
 jest.mock('@/storage/local', () => ({
   runDbWrite: async <T,>(task: () => Promise<T>) => task(),
@@ -44,6 +50,30 @@ jest.mock('@/storage/local', () => ({
 describe('commitMastersImport', () => {
   beforeEach(() => {
     createdNames.length = 0;
+    jest.clearAllMocks();
+  });
+
+  it('creates a payee and stores its imported aliases', async () => {
+    (createPayee as jest.Mock).mockResolvedValue({
+      id: 'payee-1',
+      name: 'Amazon',
+    });
+    const result = await commitMastersImport({} as AppDatabase, 'user-1', [
+      {
+        kind: 'payee',
+        name: 'Amazon',
+        icon: null,
+        aliases: ['APL', 'AMAZON PAY'],
+      },
+    ]);
+    expect(result.created.payees).toBe(1);
+    expect(replacePayeeAliases).toHaveBeenCalledWith(
+      {},
+      'user-1',
+      'payee-1',
+      ['APL', 'AMAZON PAY'],
+      { alreadyInWrite: true },
+    );
   });
 
   it('rolls back earlier creates when a later create throws', async () => {

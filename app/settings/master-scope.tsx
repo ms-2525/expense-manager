@@ -45,7 +45,7 @@ import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
-import { colors, fonts, fontSize, space, textStyles } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, layout, space, textStyles } from '@/ui/theme/tokens';
 
 type PendingSwitch = {
   masterType: MasterType;
@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scroll: {
-    paddingBottom: space[32],
+    paddingBottom: layout.screenBottomPadding,
   },
   intro: {
     ...textStyles.subtext,

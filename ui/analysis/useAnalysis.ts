@@ -323,6 +323,8 @@ export type UseAnalysisOptions = {
       | 'customStartIso'
       | 'customEndIso'
       | 'matrixCategoryId'
+      | 'calYear'
+      | 'calMonth'
     >
   >;
 };
@@ -356,6 +358,18 @@ function initialState(options?: UseAnalysisOptions): AnalysisState {
   if (cal) {
     merged.calYear = cal.calYear;
     merged.calMonth = cal.calMonth;
+  }
+  // Drill routes can open a stepped cash-flow month (not the window month).
+  if (
+    seed.calYear != null &&
+    seed.calMonth != null &&
+    Number.isInteger(seed.calYear) &&
+    Number.isInteger(seed.calMonth) &&
+    seed.calMonth >= 1 &&
+    seed.calMonth <= 12
+  ) {
+    merged.calYear = seed.calYear;
+    merged.calMonth = seed.calMonth;
   }
   if (options?.reportId === 'investments') {
     merged.flow = 'investment';

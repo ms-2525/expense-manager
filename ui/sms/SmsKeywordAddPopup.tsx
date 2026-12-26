@@ -8,7 +8,6 @@ import {
   OverlaySheetFooter,
   selectSheetStyles,
 } from '@/ui/components/selectSheetStyles';
-import { useOverlayFieldReady } from '@/ui/components/overlaySheetReady';
 import {
   SmsStaticChip,
   type SmsKeywordChipVariant,
@@ -45,7 +44,6 @@ export function SmsKeywordAddPopup({
   onDismiss,
 }: Props) {
   const [draft, setDraft] = useState('');
-  const fieldReady = useOverlayFieldReady(visible);
 
   useEffect(() => {
     if (visible) setDraft('');
@@ -68,6 +66,7 @@ export function SmsKeywordAddPopup({
     <CenteredOverlay
       visible={visible}
       onDismiss={onDismiss}
+      keepKeyboardOnOpen
       bodyStyle={selectSheetStyles.sheet}
       footer={
         <OverlaySheetFooter>
@@ -87,7 +86,6 @@ export function SmsKeywordAddPopup({
     >
       <Text style={selectSheetStyles.sheetTitle}>{title}</Text>
       <OverlayAutofocusField
-        ready={fieldReady}
         dense
         label="Keyword"
         value={draft}

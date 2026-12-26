@@ -62,6 +62,7 @@ import {
   colors,
   fonts,
   fontSize,
+  layout,
   radii,
   space,
 } from '@/ui/theme/tokens';
@@ -70,6 +71,7 @@ type Step = 'pick' | 'preview' | 'committing' | 'success' | 'failed';
 
 type SuccessNotes = {
   modeGateSynced: boolean;
+  foreignKeysRestored: boolean;
   attachmentCleanupOk: boolean;
   /** App PIN was on just before this restore (backup never carries the PIN). */
   pinWasOn: boolean;
@@ -187,6 +189,13 @@ export default function FullBackupRestoreScreen() {
       // If this throws, SQLite rolled back — ledger unchanged.
       const restoreResult = await commitRestore(db, userId, backup);
 
+      try {
+        const profile = await getUserProfile(db, userId);
+        if (profile) setAmountDisplayFormat(profile.amountDisplayFormat);
+      } catch {
+        // Keep default grouping if restored profile cannot load.
+      }
+
       let attachmentCleanupOk = true;
       try {
         await clearAttachmentFilesAfterRestore();
@@ -201,17 +210,22 @@ export default function FullBackupRestoreScreen() {
       }
 
       // Ledger is already replaced — chrome miss must not fail this screen.
-      await refreshLiveChromeAfterRestore({
-        refreshPinStatus: () =>
-          pinLock?.refreshPinStatus() ?? Promise.resolve(),
-        refreshSmsFeatureToggles: () =>
-          sms?.refreshFeatureToggles() ?? Promise.resolve(),
-        refreshSmsInbox: () => sms?.refreshCatchUp() ?? Promise.resolve(),
-        refreshCardReminders,
-      });
+      try {
+        await refreshLiveChromeAfterRestore({
+          refreshPinStatus: () =>
+            pinLock?.refreshPinStatus() ?? Promise.resolve(),
+          refreshSmsFeatureToggles: () =>
+            sms?.refreshFeatureToggles() ?? Promise.resolve(),
+          refreshSmsInbox: () => sms?.refreshCatchUp() ?? Promise.resolve(),
+          refreshCardReminders,
+        });
+      } catch {
+        // Auxiliary chrome refresh must never flip a restored ledger to failed.
+      }
 
       setSuccessNotes({
         modeGateSynced: restoreResult.modeGateSynced,
+        foreignKeysRestored: restoreResult.foreignKeysRestored,
         attachmentCleanupOk,
         pinWasOn,
       });
@@ -220,9 +234,10 @@ export default function FullBackupRestoreScreen() {
       }
       setStep('success');
     } catch (e) {
+      const detail = e instanceof Error ? e.message : '';
       setFailMessage(
-        e instanceof Error
-          ? e.message
+        detail.trim().length > 0
+          ? detail
           : 'Your ledger was not changed. Please try again.',
       );
       setStep('failed');
@@ -245,6 +260,7 @@ export default function FullBackupRestoreScreen() {
           `Restored ${result.restored.length} file(s). Skipped ${result.skipped.length}.`,
         );
       } catch (e) {
+        setOfferZip(false);
         showError(
           'Attachments zip failed',
           e,
@@ -300,7 +316,11 @@ export default function FullBackupRestoreScreen() {
         edges={['bottom', 'left', 'right']}
         canvasTint={outcomeWash('success')}
       >
-        <ScrollView contentContainerStyle={styles.pad}>
+        <ScrollView
+          contentContainerStyle={styles.pad}
+          showsVerticalScrollIndicator={false}
+          overScrollMode="never"
+        >
           <Text
             style={[
               styles.successTitle,
@@ -316,6 +336,12 @@ export default function FullBackupRestoreScreen() {
             <Text style={styles.partialNote}>
               Note: offline mode flag could not be refreshed. Restart the app if
               Home does not load.
+            </Text>
+          ) : null}
+          {notes && !notes.foreignKeysRestored ? (
+            <Text style={styles.partialNote}>
+              Note: database checks could not be turned back on. Restart the app
+              before changing any data.
             </Text>
           ) : null}
           {notes && !notes.attachmentCleanupOk ? (
@@ -371,7 +397,11 @@ export default function FullBackupRestoreScreen() {
   if (step === 'preview' && counts) {
     return (
       <Screen edges={['bottom', 'left', 'right']}>
-        <ScrollView contentContainerStyle={styles.pad}>
+        <ScrollView
+          contentContainerStyle={styles.pad}
+          showsVerticalScrollIndicator={false}
+          overScrollMode="never"
+        >
           <Text style={styles.fileName}>{fileName}</Text>
           <View style={styles.warnBanner}>
             <Text style={styles.warnBannerText}>
@@ -445,6 +475,14 @@ export default function FullBackupRestoreScreen() {
               value: String(counts.payeeAliases),
             },
             {
+              label: 'Cashback cap rules',
+              value: String(counts.cashbackCapRules),
+            },
+            {
+              label: 'Bank check days',
+              value: String(counts.bankCheckDays),
+            },
+            {
               label: 'Attachments (records)',
               value: String(counts.attachments),
             },
@@ -462,7 +500,11 @@ export default function FullBackupRestoreScreen() {
 
   return (
     <Screen edges={['bottom', 'left', 'right']}>
-      <ScrollView contentContainerStyle={styles.pad}>
+      <ScrollView
+          contentContainerStyle={styles.pad}
+          showsVerticalScrollIndicator={false}
+          overScrollMode="never"
+        >
         <Text style={styles.intro}>
           Pick a .embackup file. The file is validated before anything is
           changed. Restore is full replace — not a merge.
@@ -481,7 +523,7 @@ export default function FullBackupRestoreScreen() {
 const styles = StyleSheet.create({
   pad: {
     paddingTop: space[8],
-    paddingBottom: space[24],
+    paddingBottom: layout.screenBottomPadding,
   },
   centered: {
     flex: 1,

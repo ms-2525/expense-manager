@@ -127,7 +127,7 @@ Verified constants:
 |--------|----------------|
 | `SCHEMA_VERSION` | 28 — `storage/local/schema.ts` |
 | `FULL_RESCAN_DAYS` / `FULL_RESCAN_MAX_MESSAGES` | 90 / 100 — `domain/sms/syncWindow.ts` |
-| `RECENT_TXN_PAGE_SIZE` | 50 — `ui/components/recentTxnPaging.ts` |
+| `RECENT_TXN_PAGE_SIZE` | 100 — `ui/components/recentTxnPaging.ts` |
 | `ANALYSIS_SHEET_PAGE_SIZE` | 40 — `ui/analysis/analysisSheetPaging.ts` |
 | `colors.primary` (sole action blue) | `#1c6cff` — `primaryBright` merged into `primary` 2026-08-26 |
 | `APP_NAME` / `APP_SHORT_NAME` | branding files |

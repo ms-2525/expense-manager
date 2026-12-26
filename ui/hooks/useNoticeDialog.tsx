@@ -29,9 +29,10 @@ export function useNoticeDialog(): {
 
   const showError = useCallback(
     (title: string, error: unknown, fallback = 'Please try again.') => {
+      const detail = error instanceof Error ? error.message : '';
       setNotice({
         title,
-        message: error instanceof Error ? error.message : fallback,
+        message: detail.trim().length > 0 ? detail : fallback,
         kind: 'error',
       });
     },

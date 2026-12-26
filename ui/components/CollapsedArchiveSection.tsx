@@ -7,6 +7,7 @@ import { type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { DashedFieldButton } from '@/ui/components/DashedFieldButton';
+import { MotionView } from '@/ui/motion';
 import { space } from '@/ui/theme/tokens';
 
 type CollapsedArchiveSectionProps = {
@@ -37,7 +38,7 @@ export function CollapsedArchiveSection({
         onPress={onToggle}
         accessibilityState={{ expanded: open }}
       />
-      {open ? <View style={styles.body}>{children}</View> : null}
+      {open ? <MotionView style={styles.body}>{children}</MotionView> : null}
     </View>
   );
 }

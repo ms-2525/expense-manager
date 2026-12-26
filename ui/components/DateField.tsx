@@ -119,6 +119,9 @@ export function DateField({
   onChangeIso,
 }: DateFieldProps) {
   const defaultStyles = useDefaultStyles('dark');
+  // The library returns a fresh object each render; capture the first one so
+  // calendarStyles stays stable across parent re-renders.
+  const baseCalendarStylesRef = useRef(defaultStyles);
   const [open, setOpen] = useState(false);
   /**
    * Calendar highlight while open (not the committed field until a day is tapped
@@ -137,7 +140,7 @@ export function DateField({
 
   const calendarStyles = useMemo(
     () => ({
-      ...defaultStyles,
+      ...baseCalendarStylesRef.current,
       days: {
         backgroundColor: 'transparent',
       },
@@ -263,15 +266,15 @@ export function DateField({
         fontSize: fontSize.lg,
       },
     }),
-    [defaultStyles, accentColor],
+    [accentColor],
   );
 
-  const commitIso = useCallback(
-    (iso: string) => {
-      onChangeIso(iso);
-    },
-    [onChangeIso],
-  );
+  const onChangeIsoRef = useRef(onChangeIso);
+  onChangeIsoRef.current = onChangeIso;
+
+  const commitIso = useCallback((iso: string) => {
+    onChangeIsoRef.current(iso);
+  }, []);
 
   /** Local today, clamped to min/max when set. */
   function todayIsoClamped(): string {
@@ -342,6 +345,7 @@ export function DateField({
     },
     [commitIso],
   );
+
 
   const highlightDate = useMemo(
     () => isoToLocalDate(highlightIso),

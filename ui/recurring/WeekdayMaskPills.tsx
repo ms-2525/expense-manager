@@ -54,7 +54,11 @@ export function WeekdayMaskPills({
             accessibilityState={{ selected: on, disabled }}
             disabled={disabled}
             onPress={() => onChange(setWeekdayMaskBit(mask, day, !on))}
-            style={[styles.pill, on && styles.pillOn]}
+            style={({ pressed }) => [
+              styles.pill,
+              on && styles.pillOn,
+              pressed && styles.pressed,
+            ]}
           >
             <Text
               style={[styles.label, on && styles.labelOn]}
@@ -84,5 +88,8 @@ const styles = StyleSheet.create({
   },
   labelOn: {
     color: colors.accentPurple,
+  },
+  pressed: {
+    opacity: 0.85,
   },
 });

@@ -3,8 +3,54 @@
  * Pure — no SQLite / React.
  */
 
+import {
+  formatMinorAmount,
+  formatMinorAmountDense,
+  formatPercentLabel,
+} from '@/domain/money';
+
 import type { TransactionType } from './transactionType';
 import { splitSearchTokens } from './fuzzySubsequence';
+
+/** Which row fields the search box query may match. */
+export const TRANSACTION_SEARCH_FIELDS = [
+  'account',
+  'category',
+  'subcategory',
+  'remarks',
+  'paymentMode',
+  'payee',
+  'tags',
+  'cashback',
+  'amount',
+  'displayId',
+] as const;
+
+export type TransactionSearchField = (typeof TRANSACTION_SEARCH_FIELDS)[number];
+
+/** Default: every field selected. */
+export function allTransactionSearchFields(): TransactionSearchField[] {
+  return [...TRANSACTION_SEARCH_FIELDS];
+}
+
+export function hasCustomTransactionSearchFields(
+  fields: readonly TransactionSearchField[],
+): boolean {
+  if (fields.length !== TRANSACTION_SEARCH_FIELDS.length) return true;
+  const set = new Set(fields);
+  return TRANSACTION_SEARCH_FIELDS.some((f) => !set.has(f));
+}
+
+/** Toggle one field, keeping canonical order. */
+export function toggleTransactionSearchField(
+  fields: readonly TransactionSearchField[],
+  id: TransactionSearchField,
+): TransactionSearchField[] {
+  const next = new Set(fields);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  return TRANSACTION_SEARCH_FIELDS.filter((f) => next.has(f));
+}
 
 /** Mirrors storage `TransactionStatus` — kept here so search stays pure. */
 export type TransactionSearchStatus =
@@ -49,6 +95,14 @@ export type TransactionSearchCandidate = {
   touchesArchivedAccount?: boolean;
   /** Stored rate. `null` / omitted = no rate. `0` = 0% applied. */
   cashbackPercentBp?: number | null;
+  /** Master names for text search. Optional so legacy callers stay valid. */
+  outflowAccountName?: string | null;
+  inflowAccountName?: string | null;
+  categoryName?: string | null;
+  subcategoryName?: string | null;
+  payeeName?: string | null;
+  paymentModeName?: string | null;
+  tagNames?: readonly string[];
 };
 
 export type LinkPresenceFilter = 'any' | 'has' | 'none';
@@ -88,6 +142,8 @@ export type TransactionSearchFilters = {
   /** Default false — history includes archived-account rows. */
   hideArchivedAccounts: boolean;
   cashback: CashbackSearchFilter;
+  /** Fields the search box may match. Default = all fields. */
+  searchFields: TransactionSearchField[];
 };
 
 export function emptyCashbackSearchFilter(): CashbackSearchFilter {
@@ -134,6 +190,7 @@ export function emptyTransactionSearchFilters(): TransactionSearchFilters {
     statuses: [],
     hideArchivedAccounts: false,
     cashback: emptyCashbackSearchFilter(),
+    searchFields: allTransactionSearchFields(),
   };
 }
 
@@ -205,6 +262,7 @@ export function countActiveFilterGroups(
   if (filters.statuses.length > 0) n += 1;
   if (filters.hideArchivedAccounts) n += 1;
   if (filters.cashback.kind !== 'any') n += 1;
+  if (hasCustomTransactionSearchFields(filters.searchFields)) n += 1;
   return n;
 }
 
@@ -272,35 +330,111 @@ function subcategoryFilterMatches(
   return true;
 }
 
+export type TransactionSearchQueryRow = {
+  displayId: string;
+  remarks: string | null;
+  amountMinor?: number;
+  outflowAccountName?: string | null;
+  inflowAccountName?: string | null;
+  categoryName?: string | null;
+  subcategoryName?: string | null;
+  payeeName?: string | null;
+  paymentModeName?: string | null;
+  tagNames?: readonly string[];
+  cashbackPercentBp?: number | null;
+};
+
+/** Plain + Indian + Western grouping so `1000` and `1,000` both match. */
+function amountSearchText(amountMinor: number | undefined): string {
+  if (amountMinor == null) return '';
+  const abs = Math.abs(amountMinor);
+  return [
+    formatMinorAmountDense(abs, 'integer'),
+    formatMinorAmountDense(abs, 'indian'),
+    formatMinorAmountDense(abs, 'western'),
+    formatMinorAmount(abs, 'integer'),
+    formatMinorAmount(abs, 'indian'),
+    formatMinorAmount(abs, 'western'),
+  ].join(' ');
+}
+
+function cashbackSearchText(cashbackPercentBp: number | null | undefined): string {
+  if (cashbackPercentBp == null) return '';
+  return `${formatPercentLabel(cashbackPercentBp)} cashback cb`;
+}
+
+function fieldSearchText(
+  row: TransactionSearchQueryRow,
+  field: Exclude<TransactionSearchField, 'displayId'>,
+): string {
+  switch (field) {
+    case 'remarks':
+      return row.remarks ?? '';
+    case 'account':
+      return [row.outflowAccountName, row.inflowAccountName]
+        .filter(Boolean)
+        .join(' ');
+    case 'category':
+      return row.categoryName ?? '';
+    case 'subcategory':
+      return row.subcategoryName ?? '';
+    case 'paymentMode':
+      return row.paymentModeName ?? '';
+    case 'payee':
+      return row.payeeName ?? '';
+    case 'tags':
+      return (row.tagNames ?? []).join(' ');
+    case 'cashback':
+      return cashbackSearchText(row.cashbackPercentBp);
+    case 'amount':
+      return amountSearchText(row.amountMinor);
+  }
+}
+
 /**
- * Search box: notes (remarks) + display T-id only.
- * Shared A1 token match (continuous chunks, any order). Accepts `T-1042` or bare `1042`.
- * Each token may hit remarks or T-id (e.g. `42 milk` works across fields).
+ * Search box matcher across selected fields (default all).
+ * Shared A1 token match: every token must hit at least one selected field,
+ * tokens may hit different fields (`42 milk`). Display T-id accepts `T-1042`
+ * or bare `1042`.
  */
-export function matchesTransactionNotesOrDisplayId(
-  row: {
-    displayId: string;
-    remarks: string | null;
-  },
+export function matchesTransactionSearchQuery(
+  row: TransactionSearchQueryRow,
   rawQuery: string,
+  searchFields: readonly TransactionSearchField[] = TRANSACTION_SEARCH_FIELDS,
 ): boolean {
   const tokens = splitSearchTokens(rawQuery);
   if (tokens.length === 0) return true;
+  if (searchFields.length === 0) return false;
 
   const displayId = row.displayId.toLowerCase();
   const bareId = displayId.replace(/^t-?/, '');
-  const remarks = row.remarks?.toLowerCase() ?? '';
+  const haystacks = searchFields
+    .filter((f): f is Exclude<TransactionSearchField, 'displayId'> => f !== 'displayId')
+    .map((field) => fieldSearchText(row, field).toLowerCase())
+    .filter(Boolean);
+  const includesDisplayId = searchFields.includes('displayId');
 
   return tokens.every((token) => {
-    if (displayId.includes(token) || bareId.includes(token)) return true;
-    if (remarks && remarks.includes(token)) return true;
-    // `T-42` / `t42` → strip leading T- and match bare id digits.
-    const bareToken = token.replace(/^t-?/, '');
-    if (bareToken && bareToken !== token && bareId.includes(bareToken)) {
-      return true;
+    if (includesDisplayId) {
+      if (displayId.includes(token) || bareId.includes(token)) return true;
+      // `T-42` / `t42` → strip leading T- and match bare id digits.
+      const bareToken = token.replace(/^t-?/, '');
+      if (bareToken && bareToken !== token && bareId.includes(bareToken)) {
+        return true;
+      }
     }
-    return false;
+    return haystacks.some((hay) => hay.includes(token));
   });
+}
+
+/**
+ * Legacy notes + T-id only matcher (link search fallback).
+ */
+export function matchesTransactionNotesOrDisplayId(
+  row: { displayId: string; remarks: string | null },
+  rawQuery: string,
+): boolean {
+  return matchesTransactionSearchQuery(row, rawQuery, ['remarks', 'displayId']);
 }
 
 /**
@@ -370,7 +504,9 @@ export function matchesTransactionSearch(
   attachmentTxnIds: ReadonlySet<string> = new Set(),
   subcategoryParentById: ReadonlyMap<string, string> = new Map(),
 ): boolean {
-  if (!matchesTransactionNotesOrDisplayId(row, query)) return false;
+  if (!matchesTransactionSearchQuery(row, query, filters.searchFields)) {
+    return false;
+  }
 
   if (filters.hideArchivedAccounts && row.touchesArchivedAccount) {
     return false;

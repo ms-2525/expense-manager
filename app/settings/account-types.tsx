@@ -5,7 +5,7 @@
  */
 
 import { useFocusEffect, useNavigation } from 'expo-router';
-import { useCallback, useLayoutEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import {
   Keyboard,
   Platform,
@@ -279,6 +279,54 @@ export default function AccountTypesScreen() {
     return rows;
   })();
 
+  const rowChrome = useCallback(
+    (item: AccountTypeRow) =>
+      item.isSystem ? ('system' as const) : ('custom' as const),
+    [],
+  );
+  const rowAccessibilityLabel = useCallback(
+    (item: AccountTypeRow) =>
+      [
+        item.name,
+        item.isSystem ? 'System' : 'Custom',
+        item.isCreditCard ? 'credit card behaviour on' : null,
+      ]
+        .filter(Boolean)
+        .join(', '),
+    [],
+  );
+  const renderRowBody = useCallback(
+    (item: AccountTypeRow) => (
+      <>
+        <View style={styles.titleRow}>
+          <Text style={styles.rowTitle} numberOfLines={1}>
+            {item.name}
+          </Text>
+          {item.isCreditCard ? <CreditCardBadge /> : null}
+        </View>
+        {item.isSystem ? (
+          <ManageOriginChip label="System" variant="system" />
+        ) : null}
+      </>
+    ),
+    [],
+  );
+  const emptyList = useMemo(
+    () => (
+      <ManageListEmpty
+        searching={searching}
+        icon="layers-outline"
+        title="No account types yet"
+        body="Add Bank, Card, or another group for Home and Accounts."
+        actionLabel="Add account type"
+        onAction={() => {
+          if (!busy) openCreate();
+        }}
+      />
+    ),
+    [searching, busy, openCreate],
+  );
+
   const paint = listRefreshPaint({
     loading,
     error,
@@ -351,45 +399,14 @@ export default function AccountTypesScreen() {
       <ManageSortableList
         data={visibleRows}
         sortableEnabled={!searchOpen}
-        empty={
-          <ManageListEmpty
-            searching={searching}
-            icon="layers-outline"
-            title="No account types yet"
-            body="Add Bank, Card, or another group for Home and Accounts."
-            actionLabel="Add account type"
-            onAction={() => {
-              if (!busy) openCreate();
-            }}
-          />
-        }
+        empty={emptyList}
         keyExtractor={getId}
         busy={busy}
         onDragEnd={onDragEnd}
         onPressItem={openEdit}
-        rowChrome={(item) => (item.isSystem ? 'system' : 'custom')}
-        accessibilityLabel={(item) =>
-          [
-            item.name,
-            item.isSystem ? 'System' : 'Custom',
-            item.isCreditCard ? 'credit card behaviour on' : null,
-          ]
-            .filter(Boolean)
-            .join(', ')
-        }
-        renderBody={(item) => (
-          <>
-            <View style={styles.titleRow}>
-              <Text style={styles.rowTitle} numberOfLines={1}>
-                {item.name}
-              </Text>
-              {item.isCreditCard ? <CreditCardBadge /> : null}
-            </View>
-            {item.isSystem ? (
-              <ManageOriginChip label="System" variant="system" />
-            ) : null}
-          </>
-        )}
+        rowChrome={rowChrome}
+        accessibilityLabel={rowAccessibilityLabel}
+        renderBody={renderRowBody}
       />
 
       <MasterEditorModal

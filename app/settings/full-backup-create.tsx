@@ -57,6 +57,7 @@ import {
   colors,
   fonts,
   fontSize,
+  layout,
   radii,
   space,
 } from '@/ui/theme/tokens';
@@ -263,7 +264,7 @@ export default function FullBackupCreateScreen() {
 const styles = StyleSheet.create({
   pad: {
     paddingTop: space[8],
-    paddingBottom: space[24],
+    paddingBottom: layout.screenBottomPadding,
     paddingHorizontal: space[4],
   },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },

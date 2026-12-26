@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+/**
+ * Drill transaction list body shared by the full-page drill routes and the
+ * landscape cash-flow calendar pane. Paging + Back-from-detail scroll restore
+ * stay here; callers own the page/pane chrome.
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -6,6 +12,8 @@ import {
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 
 import type { AnalysisLine } from '@/domain/analysis';
@@ -17,8 +25,6 @@ import {
 } from '@/domain/dates';
 import type { AmountDisplayFormat, LedgerListScope } from '@/domain/money';
 import { globalListDayTotalsFromSignedRows } from '@/domain/money';
-import { HeaderIconButton } from '@/ui/components/AppHeader';
-import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
 import { LedgerLoadNextButton } from '@/ui/components/LedgerLoadNextButton';
@@ -36,8 +42,7 @@ import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLe
 import { RelativeDayHint } from '@/ui/components/RelativeDayHint';
 import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
-import { useReopenSheetAfterManageGear } from '@/ui/hooks/useReopenSheetAfterManageGear';
-import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
 
 import { analysisLineToLedgerCard } from './analysisLineToLedgerCard';
 import {
@@ -56,77 +61,39 @@ import {
   type AnalysisSheetTxnRestore,
 } from './analysisSheetTxnRestore';
 
-/**
- * Sheet body: same L/R as select sheets / Screen (`layout.screenHorizontalPadding`).
- * The list then bleeds like {@link LedgerDaySectionList} `bleedHorizontal` so
- * cards + {@link LedgerTxnDivider} sit on the Screen canvas, not overlay `surface`.
- */
-const SHEET_BODY_PAD_H = layout.screenHorizontalPadding;
-
-type Props = {
-  visible: boolean;
+export type TransactionDrillListProps = {
   title: string;
-  /**
-   * Civil ISO for cash-flow day sheets. When set, the title uses the profile
-   * date format + weekday, and a RelativeDayHint (same as new transaction).
-   */
+  /** Civil ISO for cash-flow day lists. */
   titleDateIso?: string | null;
   subtitle: string;
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
-  /** Profile date format — same labels as detail linked cards. */
   dateDisplayFormat: DateDisplayFormat;
   /** When set, drill cards use account-scope transfer signing. */
   accountFilterId?: string | null;
-  /** Full sorted analysis lines — this sheet pages them. Do not pre-slice. */
+  /** Full sorted lines — this list pages them. Do not pre-slice. */
   transactions: AnalysisLine[];
-  /**
-   * Statement **Show all**: Paid then Cycle charges. Rows still come from
-   * `transactions` (flatten of these groups). Hub / Budget omit this.
-   */
+  /** Statement Show all: Paid then Cycle charges groups. */
   lineGroups?: AnalysisSheetLineGroup<AnalysisLine>[];
-  onClose: () => void;
-  /**
-   * Show this sheet again after Back from a tapped transaction.
-   * Parent must pass rebuilt `transactions` for the same tap (not a snapshot).
-   * Scroll + Load next are restored inside this sheet.
-   */
-  onReopen: () => void;
   onPressTransaction: (transactionId: string) => void;
-  /**
-   * Sticky actions under the list (Budget **Edit budget**).
-   * Analysis hosts omit this. Ignored when `hosted`.
-   */
-  footer?: ReactNode;
-  /**
-   * Render the list inside an already-open overlay (landscape calendar Modal).
-   * Do not wrap in CenteredOverlay — that would nest Modals.
-   */
-  hosted?: boolean;
-  /**
-   * Budget lists only: Transactions-tab day pills inside this overlay scroll.
-   * Analysis hosts omit this (stay flat amount-desc). Do not nest SectionList.
-   */
+  /** `page` is full-width inside Screen; `hosted` sits in the landscape pane. */
+  variant?: 'page' | 'hosted';
+  /** Hosted pane renders the title inside the list; full page uses stack header. */
+  showTitle?: boolean;
+  /** Budget / statement lists: day pills + compact hint line. */
   groupByDay?: boolean;
-  /**
-   * Category / sub emoji on the title (Budget). Analysis hosts omit this.
-   */
+  /** Budget / statement title emoji (hosted pane). */
   titleIcon?: string | null;
-  /**
-   * Budget lists only: tighter title stack (one hint line, less pad).
-   * Analysis hosts omit this so hub/report drills stay unchanged.
-   */
+  /** Budget / statement: one subtitle · count hint line. */
   compactHeader?: boolean;
+  /** Landscape hosted pane: restore scroll + Load next after Back from detail. */
+  restoreFrom?: AnalysisSheetTxnRestore | null;
+  /** Reports the current scroll + Load next snapshot (parent owns restore). */
+  onSnapshotChange?: (snapshot: AnalysisSheetTxnRestore) => void;
+  style?: StyleProp<ViewStyle>;
 };
 
-/**
- * Drill sheet: same ledger chrome as the Transactions tab
- * ({@link GlobalTransactionLedgerCard} + {@link LedgerTxnRows} dividers on
- * `colors.background`). Do not gap cards on overlay `surface`.
- * Dates use {@link formatIsoForDisplay} like transaction-detail linked cards.
- */
-export function AnalysisTransactionSheet({
-  visible,
+export function TransactionDrillList({
   title,
   titleDateIso = null,
   subtitle,
@@ -136,22 +103,26 @@ export function AnalysisTransactionSheet({
   accountFilterId = null,
   transactions,
   lineGroups,
-  onClose,
-  onReopen,
   onPressTransaction,
-  footer,
-  hosted = false,
+  variant = 'page',
+  showTitle = false,
   groupByDay = false,
   titleIcon = null,
   compactHeader = false,
-}: Props) {
-  // Same close → push → Back reopen as picker Manage gears (do not leave
-  // this Modal up while the transaction stack screen mounts).
-  const { pressSheetGear } = useReopenSheetAfterManageGear(onReopen, onClose);
-  const [visibleLimit, setVisibleLimit] = useState(ANALYSIS_SHEET_PAGE_SIZE);
+  restoreFrom = null,
+  onSnapshotChange,
+  style,
+}: TransactionDrillListProps) {
+  const [visibleLimit, setVisibleLimit] = useState(() => {
+    const requested = restoreFrom?.visibleLimit;
+    return requested != null && Number.isFinite(requested) && requested > 0
+      ? requested
+      : ANALYSIS_SHEET_PAGE_SIZE;
+  });
   const scrollRef = useRef<ScrollView>(null);
   const scrollYRef = useRef(0);
-  const restoreRef = useRef<AnalysisSheetTxnRestore | null>(null);
+  const contentHeightRef = useRef<number | null>(null);
+  const restoreRef = useRef<AnalysisSheetTxnRestore | null>(restoreFrom);
 
   const grouped = lineGroups != null && lineGroups.length > 0;
   const listByDay = groupByDay || grouped;
@@ -164,10 +135,13 @@ export function AnalysisTransactionSheet({
     [lineGroups, transactions],
   );
 
+  // Only a pending Back-from-detail snapshot keeps a larger Load-next window.
   useEffect(() => {
+    const pending = restoreRef.current;
+    if (!pending) return;
     setVisibleLimit(
       analysisSheetLimitAfterListChange(
-        restoreRef.current,
+        pending,
         sourceRows.length,
         ANALYSIS_SHEET_PAGE_SIZE,
       ),
@@ -179,6 +153,7 @@ export function AnalysisTransactionSheet({
   const pageRows = sourceRows.slice(0, limit);
   const hasMore = analysisSheetHasMore(limit, total);
   const countLabel = analysisSheetCountLabel(limit, total);
+
   const dayTotals = useMemo(() => {
     if (!listByDay) return null;
     return globalListDayTotalsFromSignedRows(
@@ -193,6 +168,7 @@ export function AnalysisTransactionSheet({
       })),
     );
   }, [listByDay, sourceRows]);
+
   const daySections = useMemo(() => {
     if (!listByDay || dayTotals == null) return null;
     if (lineGroups != null) {
@@ -229,16 +205,32 @@ export function AnalysisTransactionSheet({
     setVisibleLimit((current) => analysisSheetNextLimit(current, total));
   }, [total]);
 
+  const reportSnapshot = useCallback(
+    (limitValue: number) => {
+      onSnapshotChange?.(
+        captureAnalysisSheetTxnRestore(scrollYRef.current, limitValue),
+      );
+    },
+    [onSnapshotChange],
+  );
+
+  const reportedLimitRef = useRef(visibleLimit);
+  useEffect(() => {
+    if (reportedLimitRef.current === visibleLimit) return;
+    reportedLimitRef.current = visibleLimit;
+    reportSnapshot(visibleLimit);
+  }, [reportSnapshot, visibleLimit]);
+
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       scrollYRef.current = event.nativeEvent.contentOffset.y;
+      reportSnapshot(visibleLimit);
     },
-    [],
+    [reportSnapshot, visibleLimit],
   );
 
   const tryRestoreScroll = useCallback(
     (contentHeight?: number) => {
-      if (!visible) return;
       const pending = restoreRef.current;
       if (!pending) return;
       const y = analysisSheetRestoreScrollY(pending);
@@ -256,39 +248,36 @@ export function AnalysisTransactionSheet({
       scrollRef.current?.scrollTo({ y, animated: false });
       restoreRef.current = null;
     },
-    [visible, visibleLimit],
+    [visibleLimit],
   );
 
   const handleContentSizeChange = useCallback(
     (_width: number, height: number) => {
+      contentHeightRef.current = height;
       tryRestoreScroll(height);
     },
     [tryRestoreScroll],
   );
 
-  const handleDismiss = useCallback(() => {
-    restoreRef.current = null;
-    scrollYRef.current = 0;
-    setVisibleLimit(ANALYSIS_SHEET_PAGE_SIZE);
-    onClose();
-  }, [onClose]);
+  // Retry after a live reload changes the rows while a Back restore is pending.
+  useEffect(() => {
+    if (contentHeightRef.current == null) return;
+    tryRestoreScroll(contentHeightRef.current);
+  }, [transactions, lineGroups, visibleLimit, tryRestoreScroll]);
 
   const handlePressTransaction = useCallback(
     (transactionId: string) => {
-      restoreRef.current = captureAnalysisSheetTxnRestore(
+      const snapshot = captureAnalysisSheetTxnRestore(
         scrollYRef.current,
         visibleLimit,
       );
-      // Hosted list unmounts when the sheet closes — parent owns the
-      // reopen gate so navigate is not cancelled.
-      if (hosted) {
-        onPressTransaction(transactionId);
-        return;
-      }
-      pressSheetGear(() => onPressTransaction(transactionId));
+      restoreRef.current = snapshot;
+      onSnapshotChange?.(snapshot);
+      onPressTransaction(transactionId);
     },
-    [hosted, pressSheetGear, onPressTransaction, visibleLimit],
+    [onPressTransaction, onSnapshotChange, visibleLimit],
   );
+
   const ledgerScope: LedgerListScope =
     accountFilterId != null ? 'account' : 'global';
 
@@ -319,9 +308,8 @@ export function AnalysisTransactionSheet({
   const compactHint = compactHeader
     ? [subtitle.trim(), countLabel].filter((part) => part.length > 0).join(' · ')
     : '';
-  const bodyStyle = compactHeader ? styles.sheetBodyCompact : styles.sheetBody;
 
-  const body = (
+  const header = showTitle ? (
     <>
       {dayIso ? (
         <View
@@ -380,7 +368,49 @@ export function AnalysisTransactionSheet({
           ) : null}
         </>
       )}
+    </>
+  ) : (
+    <View style={styles.pageHead}>
+      {dayIso ? (
+        <View style={styles.dayHintRow}>
+          <Text style={styles.dayRelativeParen}>(</Text>
+          <RelativeDayHint iso={dayIso} />
+          <Text style={styles.dayRelativeParen}>)</Text>
+          {countLabel ? (
+            <Text style={styles.pageHint}> · {countLabel}</Text>
+          ) : null}
+        </View>
+      ) : compactHeader ? (
+        compactHint.length > 0 ? (
+          <Text style={styles.pageHintCompact}>{compactHint}</Text>
+        ) : null
+      ) : (
+        <>
+          {subtitle.trim().length > 0 ? (
+            <Text style={styles.pageHint}>{subtitle}</Text>
+          ) : null}
+          {countLabel ? (
+            <Text style={styles.pageHint}>{countLabel}</Text>
+          ) : null}
+        </>
+      )}
+    </View>
+  );
 
+  return (
+    <ScrollView
+      ref={scrollRef}
+      style={[styles.scroll, style]}
+      contentContainerStyle={
+        variant === 'hosted' ? styles.hostedContent : styles.pageContent
+      }
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+      onScroll={handleScroll}
+      scrollEventThrottle={16}
+      onContentSizeChange={handleContentSizeChange}
+    >
+      {header}
       <View style={[styles.list, compactHeader ? styles.listCompact : null]}>
         {total === 0 ? (
           <LedgerDaySectionListEmpty>
@@ -429,66 +459,52 @@ export function AnalysisTransactionSheet({
           onPress={loadMore}
         />
       ) : null}
-    </>
-  );
-
-  if (hosted) {
-    if (!visible) return null;
-    return (
-      <View style={styles.hostedRoot}>
-        <View style={styles.hostedHead}>
-          <View style={styles.hostedHeadSpacer} />
-          <HeaderIconButton
-            icon="close"
-            accessibilityLabel="Close transaction list"
-            onPress={handleDismiss}
-          />
-        </View>
-        <ScrollView
-          ref={scrollRef}
-          style={styles.hostedScroll}
-          contentContainerStyle={bodyStyle}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator
-          onScroll={handleScroll}
-          scrollEventThrottle={16}
-          onContentSizeChange={handleContentSizeChange}
-        >
-          {body}
-        </ScrollView>
-      </View>
-    );
-  }
-
-  return (
-    <CenteredOverlay
-      visible={visible}
-      onDismiss={handleDismiss}
-      motionVariant="sheet"
-      edgePaddingHorizontal={layout.screenHorizontalPadding}
-      cardStyle={styles.overlayCard}
-      bodyStyle={bodyStyle}
-      footer={footer}
-      scrollRef={scrollRef}
-      onScroll={handleScroll}
-      onContentSizeChange={handleContentSizeChange}
-    >
-      {body}
-    </CenteredOverlay>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  sheetBody: {
+  scroll: {
+    flex: 1,
+  },
+  pageContent: {
+    paddingBottom: layout.screenBottomPadding,
+  },
+  hostedContent: {
     paddingTop: space[16],
     paddingBottom: space[16],
-    paddingHorizontal: SHEET_BODY_PAD_H,
+    paddingHorizontal: layout.screenHorizontalPadding,
   },
-  /** Budget lists: drop the empty band above the title / first day pill. */
-  sheetBodyCompact: {
-    paddingTop: space[10],
-    paddingBottom: space[12],
-    paddingHorizontal: SHEET_BODY_PAD_H,
+  pageHead: {
+    paddingTop: space[8],
+  },
+  pageHint: {
+    fontFamily: fonts.regular,
+    fontSize: fontSize.sm,
+    color: colors.textSoft,
+    marginBottom: space[2],
+  },
+  pageHintCompact: {
+    fontFamily: fonts.regular,
+    fontSize: fontSize.sm,
+    color: colors.textSoft,
+    marginBottom: space[4],
+  },
+  dayHintRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    marginBottom: space[2],
+  },
+  dayRelativeBullet: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.xl,
+    color: colors.textMuted,
+  },
+  dayRelativeParen: {
+    fontFamily: fonts.regular,
+    fontSize: fontSize.sm,
+    color: colors.accentPurple,
   },
   plainTitleRow: {
     flexDirection: 'row',
@@ -518,19 +534,8 @@ const styles = StyleSheet.create({
   dayTitleText: {
     marginBottom: 0,
   },
-  dayRelativeBullet: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xl,
-    color: colors.textMuted,
-  },
-  dayRelativeParen: {
-    fontFamily: fonts.regular,
-    fontSize: fontSize.sm,
-    color: colors.accentPurple,
-  },
-  /** Same navy as Screen / Global Transactions — not overlay `surface`. */
-  overlayCard: {
-    backgroundColor: colors.background,
+  subtitleAboveCount: {
+    marginBottom: space[2],
   },
   /**
    * Bleed like LedgerDaySectionList so cards keep the default 12px inset
@@ -538,35 +543,8 @@ const styles = StyleSheet.create({
    */
   list: {
     marginTop: space[8],
-    marginHorizontal: -SHEET_BODY_PAD_H,
+    marginHorizontal: -layout.screenHorizontalPadding,
     backgroundColor: colors.background,
   },
   listCompact: { marginTop: 0 },
-  /** Keep the count line tight under the period / scope hint. */
-  subtitleAboveCount: {
-    marginBottom: space[2],
-  },
-  hostedRoot: {
-    flex: 1,
-    minHeight: 0,
-    borderRadius: radii.md,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    backgroundColor: colors.background,
-  },
-  hostedHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingHorizontal: space[8],
-    paddingTop: space[8],
-  },
-  hostedHeadSpacer: {
-    flex: 1,
-  },
-  hostedScroll: {
-    flex: 1,
-    minHeight: 0,
-  },
 });

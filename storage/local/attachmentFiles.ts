@@ -130,3 +130,16 @@ export async function sweepOrphanAttachmentFiles(
 export async function clearPermanentAttachmentFiles(): Promise<void> {
   await sweepOrphanAttachmentFiles(new Set());
 }
+
+/** After full restore: drop abandoned temp drafts too (missing folder is ok). */
+export async function clearAttachmentTempFiles(): Promise<void> {
+  const base = FileSystem.documentDirectory;
+  if (!base) return;
+  const dir = `${base}${TEMP_DIR}`;
+  const info = await FileSystem.getInfoAsync(dir);
+  if (!info.exists) return;
+  const names = await FileSystem.readDirectoryAsync(dir);
+  for (const name of names) {
+    await FileSystem.deleteAsync(`${dir}/${name}`, { idempotent: true });
+  }
+}

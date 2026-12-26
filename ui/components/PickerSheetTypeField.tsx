@@ -7,8 +7,10 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { useBufferedTextInput } from '@/ui/components/bufferedTextInput';
 import { fieldStyles } from '@/ui/components/fieldStyles';
 import { pickerSheetStyles } from '@/ui/components/pickerSheetStyles';
+import { MotionView } from '@/ui/motion';
 import { colors } from '@/ui/theme/tokens';
 
 type PickerSheetTypeFieldProps = {
@@ -38,12 +40,15 @@ export function PickerSheetTypeField({
   keyboardType = 'default',
   style,
 }: PickerSheetTypeFieldProps) {
+  const buffered = useBufferedTextInput(value, onChangeText);
+
   return (
     <View style={[pickerSheetStyles.typeBlock, style]}>
       <View style={fieldStyles.shell}>
         <TextInput
-          value={value}
-          onChangeText={onChangeText}
+          ref={buffered.inputRef}
+          defaultValue={buffered.defaultValue}
+          onChangeText={buffered.onChangeText}
           onSubmitEditing={onSubmitEditing}
           placeholder={placeholder}
           placeholderTextColor={colors.textMuted}
@@ -55,7 +60,11 @@ export function PickerSheetTypeField({
           accessibilityLabel={accessibilityLabel}
         />
       </View>
-      {error ? <Text style={pickerSheetStyles.typeError}>{error}</Text> : null}
+      {error ? (
+        <MotionView>
+          <Text style={pickerSheetStyles.typeError}>{error}</Text>
+        </MotionView>
+      ) : null}
     </View>
   );
 }

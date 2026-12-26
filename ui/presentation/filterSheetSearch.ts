@@ -7,6 +7,7 @@ import { matchesSearchQuery } from '@/domain/transactions';
 import { space } from '@/ui/theme/tokens';
 
 export type FilterSheetJumpSectionId =
+  | 'searchFields'
   | 'types'
   | 'dates'
   | 'accounts'
@@ -26,6 +27,7 @@ export const FILTER_SHEET_JUMP_SECTIONS: readonly {
   id: FilterSheetJumpSectionId;
   label: string;
 }[] = [
+  { id: 'searchFields', label: 'Search fields' },
   { id: 'types', label: 'Transaction type' },
   { id: 'dates', label: 'Time frame' },
   { id: 'accounts', label: 'Account' },

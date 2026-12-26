@@ -488,7 +488,7 @@ const styles = StyleSheet.create({
   },
   txnList: { gap: space[6] },
   /**
-   * Same bleed as AnalysisTransactionSheet / LedgerDaySectionList so the
+   * Same bleed as TransactionDrillList / LedgerDaySectionList so the
    * day header's own 12px pad is the screen inset (not a second pad) and
    * cards keep default cardInset.
    */

@@ -24,6 +24,7 @@ import {
   colors,
   fonts,
   fontSize,
+  layout,
   radii,
   settingsSectionAccents,
   space,
@@ -333,7 +334,7 @@ const styles = StyleSheet.create({
   },
   list: {
     gap: space[12],
-    paddingBottom: space[24],
+    paddingBottom: layout.screenBottomPadding,
   },
   summary: {
     borderWidth: 1.5,

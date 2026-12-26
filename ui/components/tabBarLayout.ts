@@ -1,12 +1,12 @@
 import { Platform, StatusBar } from 'react-native';
 import { initialWindowMetrics } from 'react-native-safe-area-context';
 
-import { layout, space } from '@/ui/theme/tokens';
+import { layout } from '@/ui/theme/tokens';
 
 /** Pill face height — shared by tab bar chrome and scroll clearance math. */
 export const FLOATING_TAB_BAR_HEIGHT = 50;
 
-export const TAB_BAR_SCROLL_AIR = space[20];
+export const TAB_BAR_SCROLL_AIR = layout.screenBottomPadding;
 
 const ANDROID_MIN_BOTTOM_LIFT = 10;
 const IOS_MIN_BOTTOM_LIFT = 8;

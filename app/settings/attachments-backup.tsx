@@ -39,6 +39,7 @@ import {
   colors,
   fonts,
   fontSize,
+  layout,
   radii,
   space,
 } from '@/ui/theme/tokens';
@@ -156,7 +157,11 @@ export default function AttachmentsBackupScreen() {
 
   return (
     <Screen edges={['bottom', 'left', 'right']}>
-      <ScrollView contentContainerStyle={styles.pad}>
+      <ScrollView
+        contentContainerStyle={styles.pad}
+        showsVerticalScrollIndicator={false}
+        overScrollMode="never"
+      >
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <View style={styles.cards}>
           <View style={styles.card}>
@@ -186,7 +191,7 @@ export default function AttachmentsBackupScreen() {
 }
 
 const styles = StyleSheet.create({
-  pad: { paddingTop: space[8], paddingBottom: space[32], gap: space[16] },
+  pad: { paddingTop: space[8], paddingBottom: layout.screenBottomPadding, gap: space[16] },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   error: {
     fontFamily: fonts.medium,

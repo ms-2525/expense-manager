@@ -4,6 +4,7 @@
 
 import type ExcelJS from 'exceljs';
 
+import { cellToOptionalString, unwrapCellValue } from './cellValue';
 import { DATA_SHEET_NAME, IMPORT_HEADERS } from './headers';
 import { MASTER_SHEET_NAMES } from './masterHeaders';
 import type { RawImportSheet } from './validateImport';
@@ -18,22 +19,8 @@ function sheetByName(
   );
 }
 
-function cellDisplayValue(raw: unknown): unknown {
-  if (raw && typeof raw === 'object' && 'result' in (raw as object)) {
-    return (raw as { result: unknown }).result;
-  }
-  return raw;
-}
-
 function headerLabel(raw: unknown): string {
-  if (raw == null || raw === '') return '';
-  if (typeof raw === 'string' || typeof raw === 'number') {
-    return String(raw).trim();
-  }
-  if (typeof raw === 'object' && raw !== null && 'text' in raw) {
-    return String((raw as { text: string }).text).trim();
-  }
-  return String(raw).trim();
+  return cellToOptionalString(raw) ?? '';
 }
 
 function readSheetMatrix(
@@ -56,7 +43,7 @@ function readSheetMatrix(
     const row = sheet.getRow(r);
     const cells: unknown[] = [];
     for (let c = 1; c <= headers.length; c += 1) {
-      const value = cellDisplayValue(row.getCell(c).value);
+      const value = unwrapCellValue(row.getCell(c).value);
       cells.push(value ?? null);
     }
     rows.push(cells);

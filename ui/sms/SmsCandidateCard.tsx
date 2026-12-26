@@ -22,6 +22,7 @@ import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
 import { Subtext } from '@/ui/components/Subtext';
 import { ledgerKindLabel } from '@/ui/components/transactionLedgerRow';
+import { MotionView } from '@/ui/motion';
 import { moneyColor, moneyColorRoleForSigned } from '@/ui/presentation';
 import { SmsParseCautionStrip } from '@/ui/sms/SmsParseCautionStrip';
 import {
@@ -238,13 +239,15 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
             {candidate.body}
           </Subtext>
           {expanded ? (
-            <Subtext style={styles.smsReceived}>
-              {formatSmsReceivedLine(
-                candidate.receivedAt,
-                dateDisplayFormat,
-                timeDisplayFormat,
-              )}
-            </Subtext>
+            <MotionView>
+              <Subtext style={styles.smsReceived}>
+                {formatSmsReceivedLine(
+                  candidate.receivedAt,
+                  dateDisplayFormat,
+                  timeDisplayFormat,
+                )}
+              </Subtext>
+            </MotionView>
           ) : null}
         </View>
       </View>

@@ -13,7 +13,6 @@ import {
 import type { AmountDisplayFormat } from '@/domain/money';
 import { formatMoneyMinor } from '@/domain/money';
 import type { DateDisplayFormat } from '@/domain/dates';
-import { MoneyText } from '@/ui/components/MoneyText';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import {
   colors,
@@ -34,7 +33,10 @@ import {
 } from './cardsCopy';
 import { BOX_NEUTRAL, BOX_SHELL, CARD_SHELL } from './cardsStatusChrome';
 import { DaysPill, type DaysPillTone } from './DaysPill';
-import { showHubDueSoonWarning } from './hubDueSoon';
+import {
+  showHubDueSoonWarning,
+  showHubOverdueWarning,
+} from './hubDueSoon';
 
 type CardsHubCardProps = {
   status: CreditCardStatusResult;
@@ -42,8 +44,6 @@ type CardsHubCardProps = {
   dateDisplayFormat: DateDisplayFormat;
   amountDisplayFormat: AmountDisplayFormat;
   onPress?: () => void;
-  /** Bill trackers have no ledger outstanding. */
-  hideOutstanding?: boolean;
   /** Tracker-only corner fold (e.g. BILL). Ledger cards omit this. */
   cornerRibbon?: string;
   /**
@@ -201,7 +201,6 @@ export function CardsHubCard({
   dateDisplayFormat,
   amountDisplayFormat,
   onPress,
-  hideOutstanding = false,
   cornerRibbon,
   lastDueMinor,
   lastPaidMinor,
@@ -214,6 +213,7 @@ export function CardsHubCard({
   const tappable = onPress != null && !hub.incomplete;
   const cardHue = hubCardHue(hub);
   const dueSoon = showHubDueSoonWarning(hub);
+  const overdue = showHubOverdueWarning(hub);
 
   const body = (
     <View
@@ -243,25 +243,20 @@ export function CardsHubCard({
           <Text style={styles.name} numberOfLines={1}>
             {emoji} {hub.name}
           </Text>
-          {dueSoon ? (
+          {dueSoon || overdue ? (
             <Ionicons
               name="warning"
               size={iconSize.chevron}
-              color={colors.accentOrange}
-              accessibilityLabel="Statement pending payment before due date"
+              color={overdue ? colors.moneyNegative : colors.accentOrange}
+              accessibilityLabel={
+                overdue
+                  ? 'Statement overdue'
+                  : 'Statement pending payment before due date'
+              }
               style={styles.dueWarnIcon}
             />
           ) : null}
         </View>
-        {hideOutstanding ? null : (
-          <MoneyText
-            minor={hub.outstandingDisplayMinor}
-            currencySymbol={currencySymbol}
-            amountDisplayFormat={amountDisplayFormat}
-            style={styles.outstanding}
-            numberOfLines={1}
-          />
-        )}
       </View>
 
       {hub.incomplete ? (
@@ -524,10 +519,6 @@ const styles = StyleSheet.create({
   },
   dueWarnIcon: {
     flexShrink: 0,
-  },
-  outstanding: {
-    fontFamily: fonts.extrabold,
-    fontSize: fontSize.lg,
   },
   badgeRow: {
     flexDirection: 'row',

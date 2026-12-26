@@ -39,12 +39,13 @@ export function TransactionFormTypeChips({
             accessibilityState={{ selected }}
             disabled={disabled}
             onPress={() => onSelect(opt.key)}
-            style={[
+            style={({ pressed }) => [
               styles.typeChip,
               selected && {
                 backgroundColor: chipFlow.soft,
                 borderColor: chipFlow.border,
               },
+              pressed && { opacity: 0.85 },
             ]}
           >
             <Text

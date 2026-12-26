@@ -11,14 +11,34 @@ import {
   formatPercentLabel,
   type AmountDisplayFormat,
 } from '@/domain/money';
-import type {
-  AttachmentPresenceFilter,
-  LinkPresenceFilter,
-  ReconciledFilter,
-  TransactionSearchFilters,
-  TransactionSearchStatus,
-  TransactionSearchTypeFilter,
+import {
+  allTransactionSearchFields,
+  hasCustomTransactionSearchFields,
+  type AttachmentPresenceFilter,
+  type LinkPresenceFilter,
+  type ReconciledFilter,
+  type TransactionSearchField,
+  type TransactionSearchFilters,
+  type TransactionSearchStatus,
+  type TransactionSearchTypeFilter,
 } from '@/domain/transactions';
+
+/** Filter sheet Search fields chips — what the search box matches. */
+export const SEARCH_FIELD_OPTIONS: readonly {
+  id: TransactionSearchField;
+  label: string;
+}[] = [
+  { id: 'account', label: 'Account' },
+  { id: 'category', label: 'Category' },
+  { id: 'subcategory', label: 'Subcategory' },
+  { id: 'remarks', label: 'Remarks' },
+  { id: 'paymentMode', label: 'Payment mode' },
+  { id: 'payee', label: 'Payee' },
+  { id: 'tags', label: 'Tags' },
+  { id: 'cashback', label: 'Cashback' },
+  { id: 'amount', label: 'Amount' },
+  { id: 'displayId', label: 'Transaction ID' },
+];
 
 export const TYPE_FILTER_OPTIONS: {
   id: TransactionSearchTypeFilter;
@@ -147,7 +167,8 @@ export type ActiveFilterChip = {
     | 'attachment'
     | 'statuses'
     | 'archived'
-    | 'cashback';
+    | 'cashback'
+    | 'searchFields';
   /** When set, remove only this id from a multi-select group. */
   removeId?: string;
 };
@@ -167,6 +188,17 @@ export function buildActiveFilterChips(
   },
 ): ActiveFilterChip[] {
   const chips: ActiveFilterChip[] = [];
+
+  if (hasCustomTransactionSearchFields(filters.searchFields)) {
+    const selected = SEARCH_FIELD_OPTIONS.filter((o) =>
+      filters.searchFields.includes(o.id),
+    ).map((o) => o.label);
+    chips.push({
+      key: 'search-fields',
+      label: `Search: ${selected.length > 0 ? selected.join(', ') : 'None'}`,
+      group: 'searchFields',
+    });
+  }
 
   for (const t of filters.types) {
     const opt = TYPE_FILTER_OPTIONS.find((o) => o.id === t);
@@ -402,6 +434,9 @@ export function removeActiveFilterChip(
       break;
     case 'cashback':
       next.cashback = { kind: 'any' };
+      break;
+    case 'searchFields':
+      next.searchFields = allTransactionSearchFields();
       break;
   }
   return next;

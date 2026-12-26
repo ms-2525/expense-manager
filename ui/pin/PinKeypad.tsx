@@ -5,10 +5,20 @@
  * an inner face View — never on Pressable (Android drops flex/border there).
  */
 
+import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { AppPressable } from '@/ui/components/AppPressable';
 import { APP_PIN_LENGTH } from '@/domain/pin';
+import { SwapFadeView } from '@/ui/motion';
+import { motionDuration, motionEasing } from '@/ui/motion/tokens';
 import {
   colors,
   fonts,
@@ -80,19 +90,16 @@ export function PinKeypad({
                 </View>
               );
             }
-            return (
-              <View
-                key={`dot-${i}`}
-                style={[styles.dot, digit != null ? styles.dotFilled : null]}
-              />
-            );
+            return <PinDot key={`dot-${i}`} filled={digit != null} />;
           })}
         </View>
-        <Text
-          style={[styles.hint, hintTone === 'danger' ? styles.hintDanger : null]}
-        >
-          {hint ?? ' '}
-        </Text>
+        <SwapFadeView swapKey={hint ?? ''}>
+          <Text
+            style={[styles.hint, hintTone === 'danger' ? styles.hintDanger : null]}
+          >
+            {hint ?? ' '}
+          </Text>
+        </SwapFadeView>
       </View>
 
       <View style={styles.middle}>
@@ -132,6 +139,39 @@ export function PinKeypad({
       </View>
     </View>
   );
+}
+
+function PinDot({ filled }: { filled: boolean }) {
+  const reducedMotion = useReducedMotion();
+  const fill = useSharedValue(filled ? 1 : 0);
+
+  useEffect(() => {
+    const target = filled ? 1 : 0;
+    if (reducedMotion) {
+      fill.value = target;
+      return;
+    }
+    fill.value = withTiming(target, {
+      duration: motionDuration.fade,
+      easing: motionEasing.standard,
+    });
+  }, [filled, reducedMotion, fill]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      fill.value,
+      [0, 1],
+      ['rgba(0, 0, 0, 0)', colors.primaryInk],
+    ),
+    borderColor: interpolateColor(
+      fill.value,
+      [0, 1],
+      [colors.fieldBorder, colors.primaryInk],
+    ),
+    transform: [{ scale: 0.85 + 0.15 * fill.value }],
+  }));
+
+  return <Animated.View style={[styles.dot, animatedStyle]} />;
 }
 
 function KeyButton({
@@ -206,10 +246,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.fieldBorder,
     backgroundColor: 'transparent',
-  },
-  dotFilled: {
-    backgroundColor: colors.primaryInk,
-    borderColor: colors.primaryInk,
   },
   digitSlot: {
     width: 28,

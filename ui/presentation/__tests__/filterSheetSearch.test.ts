@@ -90,6 +90,7 @@ describe('filterSheetJumpClearsSearch', () => {
 describe('FILTER_SHEET_JUMP_SECTIONS', () => {
   it('lists every filter block in sheet order', () => {
     expect(FILTER_SHEET_JUMP_SECTIONS.map((s) => s.id)).toEqual([
+      'searchFields',
       'types',
       'dates',
       'accounts',
@@ -119,6 +120,7 @@ describe('FILTER_SHEET_JUMP_SECTIONS', () => {
       FILTER_SHEET_JUMP_SECTIONS.map((s) => s.id),
     );
     expect(filterSheetJumpSections(true).map((s) => s.id)).toEqual([
+      'searchFields',
       'types',
       'dates',
       'accounts',

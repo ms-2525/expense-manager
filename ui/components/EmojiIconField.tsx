@@ -3,10 +3,12 @@
  * Type/paste · clear · 28 quick picks. List-row preview lives on the name field.
  */
 
+import { memo, useCallback, useRef } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
+import { useBufferedTextInput } from '@/ui/components/bufferedTextInput';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldInputPaddingX, fieldStyles } from '@/ui/components/fieldStyles';
 import {
@@ -49,6 +51,30 @@ export function EmojiIconField({
 }: EmojiIconFieldProps) {
   // Controlled display is always the normalized single grapheme.
   const emoji = commitEmoji(value);
+  const applyExternalRef = useRef<(text: string) => void>(() => {});
+  const normalizingRef = useRef(false);
+  const buffered = useBufferedTextInput(emoji, (raw) => {
+    const next = commitEmoji(raw);
+    if (next !== raw && !normalizingRef.current) {
+      // Normalize in the native field too without controlling it through React.
+      normalizingRef.current = true;
+      applyExternalRef.current(next);
+      normalizingRef.current = false;
+      return;
+    }
+    onChange(next);
+  });
+  applyExternalRef.current = buffered.applyExternalText;
+  const applyExternalText = buffered.applyExternalText;
+  const pickEmoji = useCallback(
+    (pick: string) => {
+      applyExternalText(commitEmoji(pick));
+    },
+    [applyExternalText],
+  );
+  const clearEmoji = useCallback(() => {
+    applyExternalText('');
+  }, [applyExternalText]);
   const hasEmoji = emoji.length > 0;
   const monogram = hasEmoji && isLetterOrNumberIcon(emoji);
   // Live 28-slot MRU list (bumped only after a successful form save).
@@ -76,8 +102,9 @@ export function EmojiIconField({
           ) : null}
 
           <TextInput
-            value={emoji}
-            onChangeText={(raw) => onChange(commitEmoji(raw))}
+            ref={buffered.inputRef}
+            defaultValue={buffered.defaultValue}
+            onChangeText={buffered.onChangeText}
             placeholder="Type or paste e.g. 🏦"
             placeholderTextColor={colors.textMuted}
             editable={editable}
@@ -98,7 +125,7 @@ export function EmojiIconField({
             <AppPressable
               accessibilityRole="button"
               accessibilityLabel="Remove icon"
-              onPress={() => onChange('')}
+              onPress={clearEmoji}
               disabled={!editable}
               hitSlop={6}
               style={({ pressed }) => [
@@ -115,28 +142,50 @@ export function EmojiIconField({
         </View>
 
         <Text style={styles.pickerCaption}>Quick picks</Text>
-        <View style={styles.picker}>
-          {pickerEmojis.map((pick) => {
-            const selected = emoji === pick;
-            return (
-              <AppPressable
-                key={pick}
-                accessibilityRole="button"
-                accessibilityLabel={`Choose ${pick}`}
-                accessibilityState={{ selected }}
-                disabled={!editable}
-                onPress={() => onChange(commitEmoji(pick))}
-                style={[styles.pickCell, selected && styles.pickCellSelected]}
-              >
-                <Text style={styles.pickEmoji}>{pick}</Text>
-              </AppPressable>
-            );
-          })}
-        </View>
+        <EmojiQuickPicks
+          emojis={pickerEmojis}
+          selected={emoji}
+          editable={editable}
+          onPick={pickEmoji}
+        />
       </View>
     </View>
   );
 }
+
+/** Memoized grid so typing does not re-render 28 quick-pick cells. */
+const EmojiQuickPicks = memo(function EmojiQuickPicks({
+  emojis,
+  selected,
+  editable,
+  onPick,
+}: {
+  emojis: string[];
+  selected: string;
+  editable: boolean;
+  onPick: (emoji: string) => void;
+}) {
+  return (
+    <View style={styles.picker}>
+      {emojis.map((pick) => {
+        const isSelected = selected === pick;
+        return (
+          <AppPressable
+            key={pick}
+            accessibilityRole="button"
+            accessibilityLabel={`Choose ${pick}`}
+            accessibilityState={{ selected: isSelected }}
+            disabled={!editable}
+            onPress={() => onPick(pick)}
+            style={[styles.pickCell, isSelected && styles.pickCellSelected]}
+          >
+            <Text style={styles.pickEmoji}>{pick}</Text>
+          </AppPressable>
+        );
+      })}
+    </View>
+  );
+});
 
 const styles = StyleSheet.create({
   wrap: {

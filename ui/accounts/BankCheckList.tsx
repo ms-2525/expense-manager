@@ -14,7 +14,7 @@ import { LoadingCenter } from '@/ui/components/LoadingSpinner';
 import { Screen } from '@/ui/components/Screen';
 import { stockBalanceAmountDisplay } from '@/ui/presentation';
 import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
-import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
 
 export type BankCheckListDay = {
   id: string;
@@ -98,6 +98,8 @@ export function BankCheckList({
     <Screen edges={['left', 'right', 'bottom']} contentStyle={styles.flex}>
       <ScrollView
         style={styles.flex}
+        showsVerticalScrollIndicator={false}
+        overScrollMode="never"
         contentContainerStyle={
           days.length === 0 ? styles.emptyContainer : styles.listPad
         }
@@ -157,10 +159,11 @@ const styles = StyleSheet.create({
   },
   listPad: {
     paddingTop: space[8],
-    paddingBottom: space[24],
+    paddingBottom: layout.screenBottomPadding,
   },
   emptyContainer: {
     flexGrow: 1,
+    paddingBottom: layout.screenBottomPadding,
   },
   refreshError: {
     fontFamily: fonts.medium,

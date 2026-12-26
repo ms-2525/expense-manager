@@ -188,6 +188,18 @@ export default function RootLayout() {
                 options={{ ...detailScreenOptions, title: 'All categories' }}
               />
               <Stack.Screen
+                name="analysis/transactions"
+                options={{ ...detailScreenOptions, title: 'Transactions' }}
+              />
+              <Stack.Screen
+                name="budget/transactions"
+                options={{ ...detailScreenOptions, title: 'Transactions' }}
+              />
+              <Stack.Screen
+                name="cards/statement-transactions"
+                options={{ ...detailScreenOptions, title: 'Transactions' }}
+              />
+              <Stack.Screen
                 name="analysis/cashback-rates-apply"
                 options={{
                   ...sheetScreenOptions,

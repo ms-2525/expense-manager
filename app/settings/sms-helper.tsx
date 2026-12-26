@@ -37,6 +37,7 @@ import {
   colors,
   fonts,
   fontSize,
+  layout,
   radii,
   space,
 } from '@/ui/theme/tokens';
@@ -354,7 +355,7 @@ const styles = StyleSheet.create({
    */
   content: {
     paddingTop: space[4],
-    paddingBottom: space[32],
+    paddingBottom: layout.screenBottomPadding,
   },
   centerFill: {
     flex: 1,

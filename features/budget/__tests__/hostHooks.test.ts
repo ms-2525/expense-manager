@@ -79,19 +79,18 @@ describe('budget host hooks', () => {
     );
   });
 
-  it('Budget transaction sheet groups by day with a compact titled header; Analysis hosts stay flat', () => {
-    const sheet = read('ui/analysis/AnalysisTransactionSheet.tsx');
-    expect(sheet).toContain('groupByDay');
-    expect(sheet).toContain('compactHeader');
-    expect(sheet).toContain('titleIcon');
-    expect(sheet).toContain('LedgerTxnRows');
-    expect(sheet).toContain('colors.background');
-    expect(sheet).not.toContain('<SectionList');
-    expect(sheet).not.toContain('gap: space[8]');
-    const budget = read('features/budget/ui/BudgetScreen.tsx');
+  it('Budget transaction list groups by day with a compact titled header; Analysis hosts stay flat', () => {
+    const list = read('ui/analysis/TransactionDrillList.tsx');
+    expect(list).toContain('groupByDay');
+    expect(list).toContain('compactHeader');
+    expect(list).toContain('titleIcon');
+    expect(list).toContain('LedgerTxnRows');
+    expect(list).toContain('colors.background');
+    expect(list).not.toContain('<SectionList');
+    expect(list).not.toContain('gap: space[8]');
+    const budget = read('features/budget/ui/BudgetDrillTransactionsScreen.tsx');
     expect(budget).toContain('groupByDay');
     expect(budget).toContain('compactHeader');
-    expect(budget).toContain('titleIcon={txnSheetTitleIcon}');
     expect(read('app/(tabs)/analysis.tsx')).not.toContain('groupByDay');
     expect(read('app/(tabs)/analysis.tsx')).not.toContain('compactHeader');
     expect(read('app/analysis/all-categories.tsx')).not.toContain('groupByDay');

@@ -2,7 +2,6 @@
  * Cap buckets block for Cashback amount report.
  */
 
-import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -18,11 +17,11 @@ import { LedgerCashbackPill } from '@/ui/components/LedgerCashbackPill';
 import { MoneyText } from '@/ui/components/MoneyText';
 import { analysisMatrixRowAlign } from '@/ui/analysis/analysisMatrixChrome';
 import { analysisPanelStyles } from '@/ui/analysis/analysisPanelStyles';
+import { DisclosureChevron, MotionView } from '@/ui/motion';
 import {
   colors,
   fonts,
   fontSize,
-  iconSize,
   radii,
   space,
 } from '@/ui/theme/tokens';
@@ -133,12 +132,13 @@ function sliceRowLabel(
   slice: CashbackCapBucketSlice,
   dateDisplayFormat: DateDisplayFormat,
 ): string {
-  if (slice.kind === 'window') return 'Current Period';
-  return formatIsoRangeForDisplay(
+  const range = formatIsoRangeForDisplay(
     slice.startIso,
     slice.endIso,
     dateDisplayFormat,
   );
+  if (slice.kind === 'window') return `Current Period · ${range}`;
+  return range;
 }
 
 function capBucketMatrixRows(
@@ -208,7 +208,7 @@ function CapBucketMatrix({
                 row.current && styles.rowLabelCurrent,
                 row.total && styles.rowLabelTotal,
               ]}
-              numberOfLines={2}
+              numberOfLines={3}
             >
               {row.label}
             </Text>
@@ -267,11 +267,7 @@ export function CashbackCapBucketsSection({
         onPress={() => setCollapsed((open) => !open)}
         style={[styles.sectionHead, !collapsed && styles.sectionHeadOpen]}
       >
-        <Ionicons
-          name={collapsed ? 'chevron-forward' : 'chevron-down'}
-          size={iconSize.chevron}
-          color={colors.textMuted}
-        />
+        <DisclosureChevron open={!collapsed} color={colors.textMuted} />
         <Text style={styles.sectionTitle}>Cap buckets</Text>
         <Text style={styles.sectionMeta} numberOfLines={1}>
           {bucketCountLabel}
@@ -279,7 +275,7 @@ export function CashbackCapBucketsSection({
       </AppPressable>
 
       {collapsed ? null : (
-        <View style={styles.body}>
+        <MotionView style={styles.body}>
           {buckets.map((bucket) => (
             <CapBucketCard
               key={`${bucket.ruleId}|${bucket.periodStartIso}`}
@@ -293,7 +289,7 @@ export function CashbackCapBucketsSection({
               onEditReversal={onEditReversal}
             />
           ))}
-        </View>
+        </MotionView>
       )}
     </View>
   );

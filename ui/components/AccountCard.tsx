@@ -13,6 +13,7 @@ import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   type AmountDisplayFormat,
 } from '@/domain/money';
+import type { HubWarningKind } from '@/domain/creditCardStatus';
 import type { Account } from '@/storage/local';
 import {
   ledgerPeriodFlowLineDisplay,
@@ -66,6 +67,8 @@ type AccountCardProps = {
   onPress: () => void;
   /** Home CC row — opens Cards for this account (ledger stays on card tap). */
   onCardsPress?: () => void;
+  /** Home credit-card badge warning triangle (orange due soon, red overdue). */
+  cardWarning?: HubWarningKind | null;
   /**
    * `list` — manage / settings row.
    * `home` — richer card with period I/E/T slots.
@@ -110,6 +113,7 @@ export const AccountCard = memo(function AccountCard({
   amountDisplayFormat = DEFAULT_AMOUNT_DISPLAY_FORMAT,
   onPress,
   onCardsPress,
+  cardWarning = null,
   variant = 'list',
   showType = true,
   lastTransactionDate = null,
@@ -151,7 +155,11 @@ export const AccountCard = memo(function AccountCard({
         onPress={onPress}
         style={({ pressed }) => pressed && styles.pressed}
       >
-        <GradientSurface variant="custom" borderRadius={radii.md} style={styles.card}>
+        <GradientSurface
+          variant={lastTransactionReconciled ? 'reconciled' : 'custom'}
+          borderRadius={radii.md}
+          style={styles.card}
+        >
           <View style={styles.topRow}>
             <View style={styles.identity}>
               <EmojiIcon emoji={emoji} size="sm" />
@@ -172,7 +180,14 @@ export const AccountCard = memo(function AccountCard({
             <View style={styles.homeTrail}>
               {onCardsPress ? (
                 <CreditCardBadge
-                  accessibilityLabel={`${account.name} card statements`}
+                  accessibilityLabel={
+                    cardWarning === 'overdue'
+                      ? `${account.name} card statements, overdue`
+                      : cardWarning === 'due_soon'
+                        ? `${account.name} card statements, payment due`
+                        : `${account.name} card statements`
+                  }
+                  warning={cardWarning}
                   onPress={onCardsPress}
                 />
               ) : null}
@@ -357,7 +372,8 @@ const styles = StyleSheet.create({
   /**
    * Full card chrome on GradientSurface (not Pressable) so Android draws the
    * stroke on all four sides. Compact padding so more accounts fit on Home.
-   * Fill/border from `cardGradients.custom`.
+   * Fill/border from `cardGradients.custom` (green `reconciled` on Home when
+   * the last transaction is reconciled).
    */
   card: {
     gap: space[6],

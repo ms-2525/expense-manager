@@ -52,6 +52,20 @@ describe('findZipAttachmentFile', () => {
     ).not.toBeNull();
   });
 
+  it('does not fall back to a stem-matching filename with another extension', () => {
+    const zip = new JSZip();
+    zip.file('manifest.json', '{}');
+    zip.file('files/att-1.jpg', 'wrong-file');
+    expect(
+      findZipAttachmentFile(
+        zip,
+        'files/missing.bin',
+        'att-1',
+        'manifest.json',
+      ),
+    ).toBeNull();
+  });
+
   it('does not follow zip members whose path contains ..', () => {
     const zip = new JSZip();
     zip.file('manifest.json', '{}');
@@ -99,6 +113,23 @@ describe('listZipAttachmentMembers', () => {
     zip.file('files/att-1.pdf', 'a');
     expect(listZipAttachmentMembers(zip, 'manifest.json')).toEqual([
       { attachmentId: 'att-1', relativePath: 'files/att-1.pdf' },
+    ]);
+  });
+
+  it('lists new-layout names with spaces and keeps same-stem extensions', () => {
+    const zip = new JSZip();
+    zip.file('manifest.json', '{}');
+    zip.file('files/My Receipt.jpg', 'a');
+    zip.file('files/Receipt.jpg', 'b');
+    zip.file('files/Receipt.png', 'c');
+    expect(
+      listZipAttachmentMembers(zip, 'manifest.json')
+        .map((m) => [m.attachmentId, m.relativePath])
+        .sort(),
+    ).toEqual([
+      ['My Receipt.jpg', 'files/My Receipt.jpg'],
+      ['Receipt', 'files/Receipt.jpg'],
+      ['Receipt', 'files/Receipt.png'],
     ]);
   });
 });

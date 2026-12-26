@@ -17,6 +17,7 @@ import { AppPressable } from '@/ui/components/AppPressable';
 import { DashedFieldButton } from '@/ui/components/DashedFieldButton';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { MoneyText } from '@/ui/components/MoneyText';
+import { DisclosureChevron, MotionView } from '@/ui/motion';
 import {
   colors,
   fonts,
@@ -239,9 +240,8 @@ export function AnalysisHubCategoryList({
                   />
                 )}
                 {canExpand ? (
-                  <Ionicons
-                    name={open ? 'chevron-down' : 'chevron-forward'}
-                    size={iconSize.chevron}
+                  <DisclosureChevron
+                    open={open}
                     color={colors.textMuted}
                     style={styles.caret}
                   />
@@ -249,14 +249,15 @@ export function AnalysisHubCategoryList({
                   <View style={styles.caretSpacer} />
                 )}
               </AppPressable>
-              {open && nameAlwaysExpands && !hasSubs ? (
-                <View style={styles.subRow}>
-                  <Text style={styles.subIndent}>·</Text>
-                  <Text style={styles.subName}>No subcategories</Text>
-                </View>
-              ) : null}
-              {open
-                ? cat.subs.map((sub) => {
+              {open ? (
+                <MotionView>
+                  {nameAlwaysExpands && !hasSubs ? (
+                    <View style={styles.subRow}>
+                      <Text style={styles.subIndent}>·</Text>
+                      <Text style={styles.subName}>No subcategories</Text>
+                    </View>
+                  ) : null}
+                  {cat.subs.map((sub) => {
                     const subBody = (
                       <>
                         <Text style={styles.subIndent}>·</Text>
@@ -294,8 +295,9 @@ export function AnalysisHubCategoryList({
                         {subBody}
                       </AppPressable>
                     );
-                  })
-                : null}
+                  })}
+                </MotionView>
+              ) : null}
             </View>
           );
         })}
@@ -349,7 +351,7 @@ const styles = StyleSheet.create({
   amt: { maxWidth: 100 },
   caret: {
     width: iconSize.chevron,
-    textAlign: 'center',
+    alignItems: 'center',
   },
   caretSpacer: {
     width: iconSize.chevron,

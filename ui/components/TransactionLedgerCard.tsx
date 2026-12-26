@@ -4,7 +4,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { memo } from 'react';
+import { memo, type ComponentProps } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { LedgerCashbackPill } from '@/ui/components/LedgerCashbackPill';
@@ -65,7 +65,7 @@ export type TransactionLedgerCardLine = LedgerRowPresentation & {
   subcategoryIcon?: string | null;
   /** Running balance after this line (account ledger only). */
   balanceAfterMinor?: number;
-  /** Source status for icon-only marker under amount (manual = omit). */
+  /** Source status for the card marks row (manual = omit). */
   status?: TransactionStatus | null;
   /** Owner’s own tick — when true, show ReconciledCheckBadge on the kind row. */
   isReconciled?: boolean;
@@ -75,12 +75,30 @@ export type TransactionLedgerCardLine = LedgerRowPresentation & {
    */
   bankCheckTick?: boolean;
   /**
-   * When true, show 🔗 at the card bottom-right (child with a link target
-   * or parent that has linked children).
+   * When true, show a link mark in the card marks row (child with a link
+   * target or parent that has linked children).
    */
   isLinked?: boolean;
-  /** When true, show 📎 at the card bottom-right (has file attachment). */
+  /** When true, show a file mark in the card marks row (has attachment). */
   hasAttachment?: boolean;
+};
+
+type LedgerCardMark = {
+  key: string;
+  name: ComponentProps<typeof Ionicons>['name'];
+  accessibilityLabel: string;
+};
+
+const LINKED_MARK: LedgerCardMark = {
+  key: 'link',
+  name: 'link-outline',
+  accessibilityLabel: 'Linked transaction',
+};
+
+const ATTACHMENT_MARK: LedgerCardMark = {
+  key: 'attachment',
+  name: 'document-attach-outline',
+  accessibilityLabel: 'Has attachment',
 };
 
 /** Income / expense / transfer rail on the card’s outer left edge. */
@@ -269,6 +287,19 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
       )
     : null;
   const sourceIcon = transactionSourceIcon(line.status);
+  const marks: LedgerCardMark[] = [
+    ...(line.isLinked ? [LINKED_MARK] : []),
+    ...(line.hasAttachment ? [ATTACHMENT_MARK] : []),
+    ...(sourceIcon
+      ? [
+          {
+            key: 'source',
+            name: sourceIcon.name,
+            accessibilityLabel: sourceIcon.accessibilityLabel,
+          },
+        ]
+      : []),
+  ];
 
   return (
     // Outer View owns the 12px inset — margin on Pressable does not reliably
@@ -306,6 +337,7 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
                 {
                   paddingLeft: contentPaddingHorizontal,
                   paddingRight: contentPaddingHorizontal,
+                  paddingBottom: marks.length > 0 ? space[4] : space[10],
                 },
               ]}
             >
@@ -554,42 +586,32 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
                     {balanceCaption}
                   </Text>
                 ) : null}
-                {sourceIcon ? (
+              </View>
+            </View>
+            {marks.length > 0 ? (
+              <View
+                style={[
+                  styles.marksRow,
+                  { paddingHorizontal: contentPaddingHorizontal },
+                ]}
+              >
+                {marks.map((mark) => (
                   <View
-                    style={styles.sourceIcon}
+                    key={mark.key}
+                    style={styles.mark}
                     accessible
-                    accessibilityLabel={sourceIcon.accessibilityLabel}
+                    accessibilityLabel={mark.accessibilityLabel}
                   >
                     <Ionicons
-                      name={sourceIcon.name}
+                      name={mark.name}
                       size={TRANSACTION_SOURCE_ICON_SIZE}
                       color={colors.textMuted}
                     />
                   </View>
-                ) : null}
+                ))}
               </View>
-            </View>
+            ) : null}
           </GradientSurface>
-          {line.isLinked || line.hasAttachment ? (
-            <View style={styles.cardMarks}>
-              {line.hasAttachment ? (
-                <Text
-                  style={styles.attachmentMark}
-                  accessibilityLabel="Has attachment"
-                >
-                  📎
-                </Text>
-              ) : null}
-              {line.isLinked ? (
-                <Text
-                  style={styles.linkedMark}
-                  accessibilityLabel="Linked transaction"
-                >
-                  🔗
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
         </View>
       </AppPressable>
     </View>
@@ -629,23 +651,17 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 0,
     borderBottomWidth: 0,
   },
-  /** Bottom-right link / attachment affordances — absolute so layout does not shift. */
-  cardMarks: {
-    position: 'absolute',
-    right: space[8],
-    bottom: space[6],
+  /** Bottom-right card marks — in-flow row so remarks and icons never overlap. */
+  marksRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space[4],
-    zIndex: 1,
+    justifyContent: 'flex-end',
+    gap: space[8],
+    paddingBottom: space[8],
   },
-  linkedMark: {
-    fontSize: fontSize.sm,
-    lineHeight: fontSize.sm + 2,
-  },
-  attachmentMark: {
-    fontSize: fontSize.sm,
-    lineHeight: fontSize.sm + 2,
+  mark: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   row: {
     flexDirection: 'row',
@@ -843,9 +859,5 @@ const styles = StyleSheet.create({
   balance: {
     ...textStyles.runningBalance,
     marginTop: space[2],
-  },
-  sourceIcon: {
-    marginTop: space[6],
-    opacity: 0.92,
   },
 });

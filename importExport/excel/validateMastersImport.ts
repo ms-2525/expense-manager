@@ -6,12 +6,19 @@
 
 import {
   nameIdentityKey,
+  SYSTEM_CATEGORY_NAME,
   type MasterScope,
   type MasterType,
 } from '@/domain/masters';
-import { parsePercentToBp } from '@/domain/money';
+import { tagNameForStorage, tagNameHasSeparator, TAG_NAME_SEPARATOR_ERROR } from '@/domain/tags';
+import {
+  phraseConflictMessage,
+  phraseUniqueKey,
+  validateAlias,
+} from '@/features/smsPayeeAliases/domain';
 import { normalizeMasterIcon } from '@/storage/local/normalizeMasterIcon';
 
+import { cellToCashbackBp, cellToOptionalString } from './cellValue';
 import {
   excelHeaderIndexMap,
   excelHeaderKey,
@@ -57,9 +64,15 @@ export type MasterCreateCandidate =
       icon: string | null;
     }
   | {
-      kind: 'payment_mode' | 'payee';
+      kind: 'payment_mode';
       name: string;
       icon: string | null;
+    }
+  | {
+      kind: 'payee';
+      name: string;
+      icon: string | null;
+      aliases: string[];
     }
   | { kind: 'tag'; name: string }
   | { kind: 'cashback_rate'; percentBp: number };
@@ -99,18 +112,17 @@ export type MastersImportContext = {
   paymentModeKeys: Set<string>;
   tagKeys: Set<string>;
   payeeKeys: Set<string>;
+  /** Global payee names + aliases (unique phrase keys) for alias conflicts. */
+  payeePhraseKeys: Set<string>;
   cashbackKeys: Set<number>;
   fileName: string;
 };
 
+const MAX_NAME_LENGTH = 40;
+const MAX_PAYEE_NAME_LENGTH = 80;
+
 function cellStr(v: unknown): string {
-  if (v == null) return '';
-  if (typeof v === 'string') return v.trim();
-  if (typeof v === 'number' && Number.isFinite(v)) return String(v);
-  if (typeof v === 'object' && v !== null && 'text' in v) {
-    return String((v as { text: unknown }).text ?? '').trim();
-  }
-  return String(v).trim();
+  return cellToOptionalString(v) ?? '';
 }
 
 function colIndex(col: Map<string, number>, header: string): number {
@@ -163,11 +175,28 @@ export function validateMastersImport(
     sheets.map((s) => [s.sheetName.trim() as MasterSheetName, s]),
   );
 
+  if (sheets.length === 0) {
+    return {
+      ok: false,
+      errors: [
+        {
+          excelRow: 1,
+          column: 'Sheet',
+          message:
+            'No master sheets found. Use a file with Categories, Subcategories, Payment Modes, Tags, Payees, or Cashback Rates.',
+        },
+      ],
+      errorCount: 1,
+      fileName: ctx.fileName,
+    };
+  }
+
   const pendingCat = new Set<string>(); // kind|name to create
   const pendingSub = new Set<string>();
   const pendingMode = new Set<string>();
   const pendingTag = new Set<string>();
   const pendingPayee = new Set<string>();
+  const pendingPayeePhrases = new Set<string>();
   const pendingCb = new Set<number>();
 
   const toCreate: MasterCreateCandidate[] = [];
@@ -220,6 +249,10 @@ export function validateMastersImport(
           invIdx != null && invIdx >= 0 ? cellStr(row[invIdx]) : '';
         if (!name) {
           push(excelRow, 'Name', 'Name is required.');
+          continue;
+        }
+        if (name.length > MAX_NAME_LENGTH) {
+          push(excelRow, 'Name', 'Name is too long.');
           continue;
         }
         const kind = parseKind(kindRaw);
@@ -315,11 +348,18 @@ export function validateMastersImport(
     checkAccountWise(conf.sheet, conf.masterType, data.length);
     const col = excelHeaderIndexMap(sh.headers);
     const seen = new Set<string>();
+    const aliasIdx = col.get(excelHeaderKey('Aliases'));
     for (const { excelRow, row } of data) {
       const name = cellStr(row[colIndex(col, 'Name')]);
       const iconRaw = cellStr(row[colIndex(col, 'Icon')]);
       if (!name) {
         push(excelRow, 'Name', 'Name is required.');
+        continue;
+      }
+      const maxNameLen =
+        conf.kind === 'payee' ? MAX_PAYEE_NAME_LENGTH : MAX_NAME_LENGTH;
+      if (name.length > maxNameLen) {
+        push(excelRow, 'Name', 'Name is too long.');
         continue;
       }
       const key = nameIdentityKey(name);
@@ -332,12 +372,67 @@ export function validateMastersImport(
         skippedExisting += 1;
         continue;
       }
-      conf.pending.add(key);
-      toCreate.push({
-        kind: conf.kind,
-        name,
-        icon: normalizeMasterIcon(iconRaw || null),
-      });
+      if (conf.kind === 'payee') {
+        if (ctx.payeePhraseKeys.has(key) || pendingPayeePhrases.has(key)) {
+          push(excelRow, 'Name', phraseConflictMessage(name));
+          continue;
+        }
+        const rawAliases =
+          aliasIdx != null ? cellStr(row[aliasIdx]) : '';
+        const aliases: string[] = [];
+        let badAlias = false;
+        for (const piece of rawAliases.split(',')) {
+          const trimmed = piece.trim();
+          if (!trimmed) continue;
+          const checked = validateAlias(trimmed);
+          if (!checked.ok) {
+            push(excelRow, 'Aliases', checked.error);
+            badAlias = true;
+            break;
+          }
+          const aliasKey = phraseUniqueKey(checked.value);
+          if (
+            aliases.some(
+              (a) => phraseUniqueKey(a) === aliasKey,
+            )
+          ) {
+            continue;
+          }
+          if (
+            aliasKey === key ||
+            ctx.payeeKeys.has(aliasKey) ||
+            ctx.payeePhraseKeys.has(aliasKey) ||
+            pendingPayee.has(aliasKey) ||
+            pendingPayeePhrases.has(aliasKey)
+          ) {
+            push(
+              excelRow,
+              'Aliases',
+              phraseConflictMessage(checked.value),
+            );
+            badAlias = true;
+            break;
+          }
+          aliases.push(checked.value);
+        }
+        if (badAlias) continue;
+        conf.pending.add(key);
+        pendingPayeePhrases.add(key);
+        for (const a of aliases) pendingPayeePhrases.add(phraseUniqueKey(a));
+        toCreate.push({
+          kind: 'payee',
+          name,
+          icon: normalizeMasterIcon(iconRaw || null),
+          aliases,
+        });
+      } else {
+        conf.pending.add(key);
+        toCreate.push({
+          kind: 'payment_mode',
+          name,
+          icon: normalizeMasterIcon(iconRaw || null),
+        });
+      }
     }
   }
 
@@ -361,9 +456,13 @@ export function validateMastersImport(
       const col = excelHeaderIndexMap(tagSheet.headers);
       const seen = new Set<string>();
       for (const { excelRow, row } of data) {
-        const name = cellStr(row[colIndex(col, 'Name')]);
+        const name = tagNameForStorage(cellStr(row[colIndex(col, 'Name')]));
         if (!name) {
           push(excelRow, 'Name', 'Name is required.');
+          continue;
+        }
+        if (name.length > MAX_NAME_LENGTH) {
+          push(excelRow, 'Name', 'Name is too long.');
           continue;
         }
         const key = nameIdentityKey(name);
@@ -374,6 +473,10 @@ export function validateMastersImport(
         seen.add(key);
         if (ctx.tagKeys.has(key) || pendingTag.has(key)) {
           skippedExisting += 1;
+          continue;
+        }
+        if (tagNameHasSeparator(name)) {
+          push(excelRow, 'Name', TAG_NAME_SEPARATOR_ERROR);
           continue;
         }
         pendingTag.add(key);
@@ -402,20 +505,24 @@ export function validateMastersImport(
       const col = excelHeaderIndexMap(cbSheet.headers);
       const seen = new Set<number>();
       for (const { excelRow, row } of data) {
-        const raw = cellStr(row[colIndex(col, 'Percent')]);
-        if (!raw) {
+        const rawCell = row[colIndex(col, 'Percent')];
+        if (cellStr(rawCell) === '') {
           push(excelRow, 'Percent', 'Percent is required.');
           continue;
         }
-        let bp: number;
+        let bp: number | null;
         try {
-          bp = parsePercentToBp(raw);
+          bp = cellToCashbackBp(rawCell);
         } catch (e) {
           push(
             excelRow,
             'Percent',
             e instanceof Error ? e.message : 'Invalid percent.',
           );
+          continue;
+        }
+        if (bp == null) {
+          push(excelRow, 'Percent', 'Percent is required.');
           continue;
         }
         if (bp <= 0) {
@@ -477,6 +584,16 @@ export function validateMastersImport(
         }
         if (!name) {
           push(excelRow, 'Name', 'Name is required.');
+          continue;
+        }
+        if (name.length > MAX_NAME_LENGTH) {
+          push(excelRow, 'Name', 'Name is too long.');
+          continue;
+        }
+        if (
+          nameIdentityKey(catName) === nameIdentityKey(SYSTEM_CATEGORY_NAME)
+        ) {
+          push(excelRow, 'Category', 'Others cannot have subcategories.');
           continue;
         }
         const parentKey = `${catKind}|${nameIdentityKey(catName)}`;

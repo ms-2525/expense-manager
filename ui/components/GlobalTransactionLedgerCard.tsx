@@ -33,9 +33,9 @@ export type GlobalLedgerCardItem = {
   isReconciled?: boolean;
   /** Second reason for the same badge (matching saved bank day). */
   bankCheckTick?: boolean;
-  /** Parent or child in a link — drives bottom-right 🔗 on the card. */
+  /** Parent or child in a link — drives the link mark in the card marks row. */
   isLinked?: boolean;
-  /** Drives bottom-right 📎 when the txn has file attachments. */
+  /** Drives the attachment mark in the card marks row when the txn has files. */
   hasAttachment?: boolean;
   accountLabel: string;
   accountIcon?: string | null;

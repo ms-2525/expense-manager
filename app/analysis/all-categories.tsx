@@ -18,7 +18,6 @@ import { AnalysisChartCard } from '@/ui/analysis/AnalysisChartCard';
 import { AnalysisHubCategoryList } from '@/ui/analysis/AnalysisHubCategoryList';
 import { buildCategoryDonut } from '@/ui/analysis/categoryDonut';
 import { AnalysisScopeChrome } from '@/ui/analysis/AnalysisScopeChrome';
-import { AnalysisTransactionSheet } from '@/ui/analysis/AnalysisTransactionSheet';
 import { analysisScopeFromParams } from '@/ui/analysis/analysisRoutes';
 import { analysisScopeChromeFlags } from '@/ui/analysis/analysisReports';
 import { useHideArchivedAccountsStackHeader } from '@/ui/analysis/HideArchivedAccountsHeaderButton';
@@ -28,8 +27,9 @@ import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
 import { Subtext } from '@/ui/components/Subtext';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import { SwapFadeView } from '@/ui/motion';
 import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
-import { colors, space, textStyles } from '@/ui/theme/tokens';
+import { colors, layout, space, textStyles } from '@/ui/theme/tokens';
 
 export default function AnalysisAllCategoriesRoute() {
   const navigation = useNavigation();
@@ -59,6 +59,15 @@ export default function AnalysisAllCategoriesRoute() {
     error: data.error,
     rowCount: data.accounts.length,
   });
+  const categoriesSwapKey = [
+    data.window.grain,
+    data.window.periods.map((p) => `${p.startIso}~${p.endIso}`).join(','),
+    data.window.customRange?.startIso ?? '',
+    data.window.customRange?.endIso ?? '',
+    state.flow,
+    state.accountId ?? '',
+    analysis.hideArchivedAccounts ? 1 : 0,
+  ].join('|');
 
   if (paint === 'loading') {
     return (
@@ -95,50 +104,41 @@ export default function AnalysisAllCategoriesRoute() {
       <ScrollView
         style={styles.flex}
         contentContainerStyle={styles.pad}
+        showsVerticalScrollIndicator={false}
+        overScrollMode="never"
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.title}>All categories</Text>
-        <Subtext style={styles.sub}>
-          {flowLabel} · largest → smallest
-          {period0 ? ` · ${period0.label}` : ''}
-        </Subtext>
-        {donut.slices.length > 0 ? (
-          <View style={styles.chartCard}>
-            <AnalysisChartCard title="Category share">
-              <AnalysisCategoryDonut
-                slices={donut.slices}
-                totalMinor={donut.totalMinor}
-                currencySymbol={data.currencySymbol}
-                amountDisplayFormat={data.amountDisplayFormat}
-              />
-            </AnalysisChartCard>
-          </View>
-        ) : null}
-        <AnalysisHubCategoryList
-          categories={analysis.hubCategories}
-          limit={null}
-          flow={state.flow}
-          currencySymbol={data.currencySymbol}
-          amountDisplayFormat={data.amountDisplayFormat}
-          emptyText={`No ${flowLabel} categories in this period. Change the period or account, or add transactions.`}
-          onCategoryPress={hubSheet.openCategory}
-          onSubcategoryPress={hubSheet.openSubcategory}
-          dotColorByCategoryId={donut.colorByCategoryId}
-        />
+        <SwapFadeView swapKey={categoriesSwapKey}>
+          <Text style={styles.title}>All categories</Text>
+          <Subtext style={styles.sub}>
+            {flowLabel} · largest → smallest
+            {period0 ? ` · ${period0.label}` : ''}
+          </Subtext>
+          {donut.slices.length > 0 ? (
+            <View style={styles.chartCard}>
+              <AnalysisChartCard title="Category share">
+                <AnalysisCategoryDonut
+                  slices={donut.slices}
+                  totalMinor={donut.totalMinor}
+                  currencySymbol={data.currencySymbol}
+                  amountDisplayFormat={data.amountDisplayFormat}
+                />
+              </AnalysisChartCard>
+            </View>
+          ) : null}
+          <AnalysisHubCategoryList
+            categories={analysis.hubCategories}
+            limit={null}
+            flow={state.flow}
+            currencySymbol={data.currencySymbol}
+            amountDisplayFormat={data.amountDisplayFormat}
+            emptyText={`No ${flowLabel} categories in this period. Change the period or account, or add transactions.`}
+            onCategoryPress={hubSheet.openCategory}
+            onSubcategoryPress={hubSheet.openSubcategory}
+            dotColorByCategoryId={donut.colorByCategoryId}
+          />
+        </SwapFadeView>
       </ScrollView>
-
-      <AnalysisTransactionSheet
-        visible={hubSheet.sheet.visible}
-        title={hubSheet.sheet.title}
-        subtitle={hubSheet.sheet.subtitle}
-        currencySymbol={hubSheet.currencySymbol}
-        amountDisplayFormat={hubSheet.amountDisplayFormat}
-        dateDisplayFormat={hubSheet.dateDisplayFormat}
-        transactions={hubSheet.sheet.transactions}
-        onClose={hubSheet.closeSheet}
-        onReopen={hubSheet.reopenSheet}
-        onPressTransaction={hubSheet.openTransaction}
-      />
     </Screen>
   );
 }
@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
   pad: {
     paddingHorizontal: space[0],
     paddingTop: space[8],
-    paddingBottom: space[32],
+    paddingBottom: layout.screenBottomPadding,
   },
   title: {
     ...textStyles.titleAboveSubtext,

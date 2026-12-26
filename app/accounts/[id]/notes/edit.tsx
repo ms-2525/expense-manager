@@ -11,6 +11,7 @@ import {
   type Href,
 } from 'expo-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useBufferedTextInput } from '@/ui/components/bufferedTextInput';
 import {
   StyleSheet,
   TextInput,
@@ -90,6 +91,7 @@ export default function AccountNotesEditScreen() {
   const [saving, setSaving] = useState(false);
   const [hadSavedNote, setHadSavedNote] = useState(false);
   const [body, setBody] = useState('');
+  const notesInput = useBufferedTextInput(body, setBody);
   const [attachmentDraft, setAttachmentDraft] = useState<AttachmentDraftItem[]>(
     [],
   );
@@ -305,8 +307,9 @@ export default function AccountNotesEditScreen() {
     <Screen edges={['left', 'right']} contentStyle={styles.screenFlush}>
       <View style={[styles.body, { paddingBottom: footerPad }]}>
         <TextInput
-          value={body}
-          onChangeText={setBody}
+          ref={notesInput.inputRef}
+          defaultValue={notesInput.defaultValue}
+          onChangeText={notesInput.onChangeText}
           multiline
           textAlignVertical="top"
           placeholder="Type account notes…"

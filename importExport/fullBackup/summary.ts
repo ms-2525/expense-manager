@@ -68,6 +68,22 @@ export function computeCountsFromTables(
     smsFingerprints: tables.sms_fingerprint_state?.length ?? 0,
     smsMappings: tables.sms_mappings?.length ?? 0,
     payeeAliases: tables.payee_aliases?.length ?? 0,
+    cashbackCapRules: tables.cashback_cap_rules?.length ?? 0,
+    bankCheckDays: tables.bank_check_days?.length ?? 0,
+    transactionAttachments: txnAtt.length,
+    accountNoteAttachments: noteAtt.length,
+    billTrackerNoteAttachments: trackerNoteAtt.length,
+    smsSyncState: tables.sms_sync_state?.length ?? 0,
+    masterScopeSettings: tables.master_scope_settings?.length ?? 0,
+    smsAccountKeywords: tables.sms_account_keywords?.length ?? 0,
+    recurringTemplateTags: tables.recurring_template_tags?.length ?? 0,
+    transactionTags: tables.transaction_tags?.length ?? 0,
+    billTrackerCycles: tables.bill_tracker_cycles?.length ?? 0,
+    billTrackerPayments: tables.bill_tracker_payments?.length ?? 0,
+    billTrackerNotes: tables.bill_tracker_notes?.length ?? 0,
+    cashbackCapRuleRates: tables.cashback_cap_rule_rates?.length ?? 0,
+    cashbackCapPeriodOverrides:
+      tables.cashback_cap_period_overrides?.length ?? 0,
   };
 }
 
@@ -86,6 +102,22 @@ export type LiveFeatureCounts = Pick<
   | 'smsFingerprints'
   | 'smsMappings'
   | 'payeeAliases'
+  | 'cashbackCapRules'
+  | 'bankCheckDays'
+  | 'attachments'
+  | 'transactionAttachments'
+  | 'accountNoteAttachments'
+  | 'billTrackerNoteAttachments'
+  | 'smsSyncState'
+  | 'masterScopeSettings'
+  | 'smsAccountKeywords'
+  | 'recurringTemplateTags'
+  | 'transactionTags'
+  | 'billTrackerCycles'
+  | 'billTrackerPayments'
+  | 'billTrackerNotes'
+  | 'cashbackCapRuleRates'
+  | 'cashbackCapPeriodOverrides'
 >;
 
 /**
@@ -98,34 +130,162 @@ export function liveFeatureWipeWarnings(
 ): string[] {
   if (!live) return [];
   const warnings: string[] = [];
-  if (file.budgets === 0 && live.budgets > 0) {
+  const warn = (
+    fileCount: number,
+    liveCount: number,
+    phrase: string,
+    noun: string,
+  ) => {
+    if (fileCount === 0 && liveCount > 0) {
+      warnings.push(
+        `This backup has no ${phrase}. The ${liveCount} ${noun} on this phone will be deleted.`,
+      );
+    }
+  };
+
+  warn(
+    file.budgets,
+    live.budgets,
+    'budgets',
+    'budget(s)',
+  );
+  warn(
+    file.billTrackers,
+    live.billTrackers,
+    'bill trackers',
+    'tracker(s)',
+  );
+  warn(
+    file.billTrackerCycles,
+    live.billTrackerCycles,
+    'bill tracker cycles',
+    'tracker cycle(s)',
+  );
+  warn(
+    file.billTrackerPayments,
+    live.billTrackerPayments,
+    'bill tracker payments',
+    'tracker payment(s)',
+  );
+  warn(
+    file.billTrackerNotes,
+    live.billTrackerNotes,
+    'bill tracker notes',
+    'tracker note(s)',
+  );
+  warn(
+    file.accountNotes,
+    live.accountNotes,
+    'account notes',
+    'note(s)',
+  );
+  warn(
+    file.smsFingerprints,
+    live.smsFingerprints,
+    'SMS memory',
+    'saved SMS fingerprint(s)',
+  );
+  warn(
+    file.smsMappings,
+    live.smsMappings,
+    'SMS mappings',
+    'mapping(s)',
+  );
+  warn(
+    file.smsSyncState,
+    live.smsSyncState,
+    'SMS sync state',
+    'saved SMS sync mark(s)',
+  );
+  warn(
+    file.smsAccountKeywords,
+    live.smsAccountKeywords,
+    'SMS account keywords',
+    'SMS account keyword(s)',
+  );
+  warn(
+    file.payeeAliases,
+    live.payeeAliases,
+    'payee aliases',
+    'alias(es)',
+  );
+  warn(
+    file.cashbackCapRules,
+    live.cashbackCapRules,
+    'cashback cap rules',
+    'cap rule(s)',
+  );
+  warn(
+    file.cashbackCapRuleRates,
+    live.cashbackCapRuleRates,
+    'cashback cap rule rates',
+    'cap rate(s)',
+  );
+  warn(
+    file.cashbackCapPeriodOverrides,
+    live.cashbackCapPeriodOverrides,
+    'cashback cap period overrides',
+    'cap period override(s)',
+  );
+  warn(
+    file.bankCheckDays,
+    live.bankCheckDays,
+    'bank check days',
+    'saved bank day(s)',
+  );
+  warn(
+    file.masterScopeSettings,
+    live.masterScopeSettings,
+    'master scope settings',
+    'saved master scope setting(s)',
+  );
+  warn(
+    file.recurringTemplateTags,
+    live.recurringTemplateTags,
+    'recurring template tags',
+    'recurring template tag link(s)',
+  );
+  warn(
+    file.transactionTags,
+    live.transactionTags,
+    'transaction tags',
+    'transaction tag link(s)',
+  );
+
+  if (file.attachments === 0 && live.attachments > 0) {
     warnings.push(
-      `This backup has no budgets. The ${live.budgets} budget(s) on this phone will be deleted.`,
+      `This backup has no attachment records. The ${live.attachments} attachment record(s) on this phone will be deleted and their files cleared.`,
     );
-  }
-  if (file.billTrackers === 0 && live.billTrackers > 0) {
-    warnings.push(
-      `This backup has no bill trackers. The ${live.billTrackers} tracker(s) on this phone will be deleted.`,
+  } else if (file.attachments > 0) {
+    const warnAttachments = (
+      fileCount: number,
+      liveCount: number,
+      phrase: string,
+      noun: string,
+    ) => {
+      if (fileCount === 0 && liveCount > 0) {
+        warnings.push(
+          `This backup has no ${phrase}. The ${liveCount} ${noun} on this phone will be deleted and their files cleared.`,
+        );
+      }
+    };
+    warnAttachments(
+      file.transactionAttachments,
+      live.transactionAttachments,
+      'transaction attachment records',
+      'transaction attachment record(s)',
     );
-  }
-  if (file.accountNotes === 0 && live.accountNotes > 0) {
-    warnings.push(
-      `This backup has no account notes. The ${live.accountNotes} note(s) on this phone will be deleted.`,
+    warnAttachments(
+      file.accountNoteAttachments,
+      live.accountNoteAttachments,
+      'account note attachment records',
+      'account note attachment record(s)',
     );
-  }
-  if (file.smsFingerprints === 0 && live.smsFingerprints > 0) {
-    warnings.push(
-      `This backup has no SMS memory. The ${live.smsFingerprints} saved SMS fingerprint(s) on this phone will be deleted.`,
-    );
-  }
-  if (file.smsMappings === 0 && live.smsMappings > 0) {
-    warnings.push(
-      `This backup has no SMS mappings. The ${live.smsMappings} mapping(s) on this phone will be deleted.`,
-    );
-  }
-  if (file.payeeAliases === 0 && live.payeeAliases > 0) {
-    warnings.push(
-      `This backup has no payee aliases. The ${live.payeeAliases} alias(es) on this phone will be deleted.`,
+    warnAttachments(
+      file.billTrackerNoteAttachments,
+      live.billTrackerNoteAttachments,
+      'bill tracker note attachment records',
+      'bill tracker note attachment record(s)',
     );
   }
   return warnings;

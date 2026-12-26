@@ -106,7 +106,11 @@ export function AnalysisInvestmentsReport({ analysis, onCellPress }: Props) {
               key={opt.id}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
-              style={[styles.pill, on && styles.pillOn]}
+              style={({ pressed }) => [
+                styles.pill,
+                on && styles.pillOn,
+                pressed && styles.pressed,
+              ]}
               onPress={() => analysis.setInvestmentMatrixView(opt.id)}
             >
               <Text style={[styles.pillText, on && styles.pillTextOn]}>
@@ -199,5 +203,8 @@ const styles = StyleSheet.create({
   },
   pillTextOn: {
     color: colors.primaryInk,
+  },
+  pressed: {
+    opacity: 0.85,
   },
 });

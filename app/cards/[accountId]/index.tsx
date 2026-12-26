@@ -28,6 +28,7 @@ import {
   colors,
   fonts,
   fontSize,
+  layout,
   space,
 } from '@/ui/theme/tokens';
 
@@ -149,7 +150,7 @@ export default function CardsDetailScreen() {
 
 const styles = StyleSheet.create({
   scroll: {
-    paddingBottom: space[32],
+    paddingBottom: layout.screenBottomPadding,
     gap: space[12],
   },
   list: {

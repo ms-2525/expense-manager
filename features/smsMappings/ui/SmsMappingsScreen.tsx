@@ -26,7 +26,7 @@ import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 import { useTransactionFormMasters } from '@/ui/hooks/useTransactionFormMasters';
 import { pushSettingsScreen } from '@/ui/navigation/settingsNavigation';
 import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
-import { radii, space } from '@/ui/theme/tokens';
+import { layout, radii, space } from '@/ui/theme/tokens';
 
 import type { SmsMapping } from '../domain';
 import { SMS_MAPPINGS_SUGGESTIONS_PATH } from '../routes';
@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
   },
   list: {
     gap: space[10],
-    paddingBottom: space[24],
+    paddingBottom: layout.screenBottomPadding,
   },
   card: {
     paddingVertical: space[10],

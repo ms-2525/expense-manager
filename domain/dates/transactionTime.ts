@@ -41,15 +41,25 @@ export function parseTimeToHm(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
 
-  // 12-hour with minutes: "2:30 PM", "02:30pm", "2.30 am"
+  // 12-hour with minutes: "2:30 PM", "02:30:45pm", "2.30 am"
   const ampmColon = trimmed.match(
-    /^(\d{1,2})[:.](\d{1,2})\s*(a\.?m\.?|p\.?m\.?)$/i,
+    /^(\d{1,2})[:.](\d{1,2})(?::\d{1,2})?\s*(a\.?m\.?|p\.?m\.?)$/i,
   );
   if (ampmColon) {
     const hour12 = Number(ampmColon[1]);
     const minute = Number(ampmColon[2]);
     const period = normalizePeriod(ampmColon[3]);
     return assertHmParts(hour12To24(hour12, period), minute);
+  }
+
+  // 12-hour compact: "0700PM", "070000 PM", "930am"
+  const ampmCompact = trimmed.match(
+    /^(\d{6}|\d{3,4})\s*(a\.?m\.?|p\.?m\.?)$/i,
+  );
+  if (ampmCompact) {
+    const { hour, minute } = compactHmParts(ampmCompact[1]);
+    const period = normalizePeriod(ampmCompact[2]);
+    return assertHmParts(hour12To24(hour, period), minute);
   }
 
   // 12-hour hour only: "2 PM", "2pm"
@@ -68,12 +78,10 @@ export function parseTimeToHm(raw: string): string | null {
     return assertHmParts(h, m);
   }
 
-  // Compact HHmm or Hmm (3–4 digits) — 24-hour only
-  if (/^\d{3,4}$/.test(trimmed)) {
-    const padded = trimmed.padStart(4, '0');
-    const h = Number(padded.slice(0, 2));
-    const m = Number(padded.slice(2, 4));
-    return assertHmParts(h, m);
+  // Compact HHmm / Hmm / HHmmss (24-hour)
+  if (/^(?:\d{6}|\d{3,4})$/.test(trimmed)) {
+    const { hour, minute } = compactHmParts(trimmed);
+    return assertHmParts(hour, minute);
   }
 
   throw new DateFormatError(
@@ -147,6 +155,15 @@ export function hour12To24(hour12: number, period: 'AM' | 'PM'): number {
     return hour12 === 12 ? 0 : hour12;
   }
   return hour12 === 12 ? 12 : hour12 + 12;
+}
+
+/** Compact digits: Hmm / HHmm / HHmmss → hour + minute (seconds dropped). */
+function compactHmParts(digits: string): { hour: number; minute: number } {
+  const normalized = digits.length === 6 ? digits : digits.padStart(4, '0');
+  return {
+    hour: Number(normalized.slice(0, 2)),
+    minute: Number(normalized.slice(2, 4)),
+  };
 }
 
 function assertHmParts(hour: number, minute: number): string {

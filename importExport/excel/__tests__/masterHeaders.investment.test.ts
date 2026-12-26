@@ -1,4 +1,5 @@
 import {
+  CATEGORIES_EXPORT_HEADERS,
   CATEGORIES_HEADERS,
   MASTER_SHEET_CATEGORIES,
 } from '../masterHeaders';
@@ -47,24 +48,43 @@ describe('Categories Investment column (Excel masters)', () => {
     expect(CATEGORIES_HEADERS).toEqual(['Name', 'Kind', 'Icon', 'Investment']);
   });
 
-  it('export writes Yes/No from isInvestment flag', () => {
+  it('export writes Yes/No from isInvestment flag plus sort order', () => {
     const workbook = new ExcelJS.Workbook();
     appendMasterSheets(
       workbook,
       emptyMasterExportPayload({
         categories: [
-          { name: 'SIP', kind: 'expense', icon: null, isInvestment: true },
-          { name: 'Food', kind: 'expense', icon: '🍔', isInvestment: false },
-          { name: 'Salary', kind: 'income', icon: null, isInvestment: false },
+          {
+            name: 'SIP',
+            kind: 'expense',
+            icon: null,
+            isInvestment: true,
+            sortOrder: 0,
+          },
+          {
+            name: 'Food',
+            kind: 'expense',
+            icon: '🍔',
+            isInvestment: false,
+            sortOrder: 1,
+          },
+          {
+            name: 'Salary',
+            kind: 'income',
+            icon: null,
+            isInvestment: false,
+            sortOrder: 2,
+          },
         ],
       }),
     );
     const sheet = workbook.getWorksheet(MASTER_SHEET_CATEGORIES) as unknown as {
       rows: unknown[][];
     };
-    expect(sheet.rows[0]).toEqual([...CATEGORIES_HEADERS]);
-    expect(sheet.rows[1]).toEqual(['SIP', 'Expense', '', 'Yes']);
-    expect(sheet.rows[2]).toEqual(['Food', 'Expense', '🍔', 'No']);
-    expect(sheet.rows[3]).toEqual(['Salary', 'Income', '', 'No']);
+    expect([...CATEGORIES_HEADERS]).toEqual(['Name', 'Kind', 'Icon', 'Investment']);
+    expect(sheet.rows[0]).toEqual([...CATEGORIES_EXPORT_HEADERS]);
+    expect(sheet.rows[1]).toEqual(['SIP', 'Expense', '', 'Yes', 0]);
+    expect(sheet.rows[2]).toEqual(['Food', 'Expense', '🍔', 'No', 1]);
+    expect(sheet.rows[3]).toEqual(['Salary', 'Income', '', 'No', 2]);
   });
 });

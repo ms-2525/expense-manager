@@ -23,7 +23,6 @@ import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { FormFooter } from '@/ui/components/formFooterStyles';
 import { OverlayAutofocusField } from '@/ui/components/OverlayAutofocusField';
-import { useOverlayFieldReady } from '@/ui/components/overlaySheetReady';
 import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
 import { WarningDialog } from '@/ui/components/WarningDialog';
 import { space } from '@/ui/theme/tokens';
@@ -70,9 +69,6 @@ export function RewardConversionEditorSheet({
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pendingApply, setPendingApply] = useState<PendingApply | null>(null);
-  // Single-field popup: keyboard opens by itself once the sheet has landed
-  // (shared gate — same as Add alias / master Name / Rename file).
-  const fieldReady = useOverlayFieldReady(visible);
 
   useEffect(() => {
     if (!visible || !account) return;
@@ -121,6 +117,7 @@ export function RewardConversionEditorSheet({
       <CenteredOverlay
         visible={visible}
         onDismiss={onDismiss}
+        keepKeyboardOnOpen
         bodyStyle={selectSheetStyles.sheet}
         footer={
           <FormFooter
@@ -133,7 +130,6 @@ export function RewardConversionEditorSheet({
       >
         <Text style={selectSheetStyles.sheetTitle}>{account.name}</Text>
         <OverlayAutofocusField
-          ready={fieldReady}
           dense
           label="1 point = ₹"
           value={text}

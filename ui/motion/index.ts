@@ -14,7 +14,9 @@ export {
   afterOverlayReplace,
   overlayHostImeFocusDelay,
 } from '@/ui/motion/afterOverlayExit';
+export { DisclosureChevron } from '@/ui/motion/DisclosureChevron';
 export { MotionView } from '@/ui/motion/MotionView';
+export { SwapFadeView, useSwapFadeStyle } from '@/ui/motion/SwapFadeView';
 export {
   stackMotion,
   tabMotion,
@@ -35,6 +37,7 @@ export {
   overlayExitDuration,
   toggleSpring,
 } from '@/ui/motion/tokens';
+export { useModalShowFade } from '@/ui/motion/useModalShowFade';
 export { useOverlayHandoff } from '@/ui/motion/useOverlayHandoff';
 export { useOverlayMount } from '@/ui/motion/useOverlayMount';
 export { useHideOverlayForSystemScreen } from '@/ui/motion/useHideOverlayForSystemScreen';

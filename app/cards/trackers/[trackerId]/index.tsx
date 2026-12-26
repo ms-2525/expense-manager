@@ -22,7 +22,7 @@ import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { CardsCycleCard } from '@/ui/cards/CardsCycleCard';
 import { MotionView } from '@/ui/motion';
 import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
-import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
 
 export default function BillTrackerDetailScreen() {
   const router = useRouter();
@@ -130,7 +130,7 @@ export default function BillTrackerDetailScreen() {
 
 const styles = StyleSheet.create({
   scroll: {
-    paddingBottom: space[32],
+    paddingBottom: layout.screenBottomPadding,
     gap: space[12],
   },
   list: {

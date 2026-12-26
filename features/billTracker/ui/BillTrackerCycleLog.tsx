@@ -43,6 +43,7 @@ import {
   colors,
   fonts,
   fontSize,
+  layout,
   moneyFlow,
   radii,
   space,
@@ -244,7 +245,11 @@ export function BillTrackerCycleLog() {
   return (
     <Screen canvasTint={paid ? moneyFlow.income.screenTint : undefined}>
       <AppHeader title={title} onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        overScrollMode="never"
+      >
         {page.error ? <Text style={styles.refreshError}>{page.error}</Text> : null}
         <View style={groupCardBoxStyles.box}>
           <AmountField
@@ -475,7 +480,7 @@ function PaymentSubcard({
 const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   pad: { flex: 1, paddingTop: space[24] },
-  scroll: { gap: space[12], paddingBottom: space[32] },
+  scroll: { gap: space[12], paddingBottom: layout.screenBottomPadding },
   refreshError: {
     fontFamily: fonts.medium,
     fontSize: fontSize.sm,

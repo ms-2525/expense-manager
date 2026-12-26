@@ -5,6 +5,7 @@ export {
   listTables,
   openAppDatabase,
   resetDatabaseHandle,
+  runDbReadSnapshot,
   runDbWrite,
   runDbWriteOrInTxn,
   tableColumns,
@@ -416,6 +417,7 @@ export {
 } from './commitAttachmentDraft';
 export { commitAccountNoteAttachmentDraft } from './commitAccountNoteAttachmentDraft';
 export {
+  clearAttachmentTempFiles,
   clearPermanentAttachmentFiles,
   copyUriToAttachmentTemp,
   discardTempAttachment,

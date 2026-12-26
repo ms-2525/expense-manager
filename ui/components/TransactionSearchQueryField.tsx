@@ -1,5 +1,5 @@
 /**
- * Notes or T-id header well on Search + Apply cashback %.
+ * Transaction search header well on Search + Apply cashback %.
  * Sheet Search… is SearchQueryField. Do not copy this well.
  */
 
@@ -29,7 +29,7 @@ export function TransactionSearchQueryField({
         ref={buffered.inputRef}
         defaultValue={buffered.defaultValue}
         onChangeText={buffered.onChangeText}
-        placeholder="Notes or T-id"
+        placeholder="Search transactions"
         placeholderTextColor={colors.textMuted}
         style={styles.input}
         autoCorrect={false}

@@ -124,6 +124,7 @@ export function KeyboardAwareScroll({
   enableAutomaticScroll = Platform.OS !== 'android',
   keyboardShouldPersistTaps = 'handled',
   showsVerticalScrollIndicator = false,
+  overScrollMode = 'never',
   bounces = false,
   extraScrollHeight = 24,
   extraHeight = DEFAULT_EXTRA_HEIGHT,
@@ -294,6 +295,7 @@ export function KeyboardAwareScroll({
         enableResetScrollToCoords={enableResetScrollToCoords}
         keyboardShouldPersistTaps={keyboardShouldPersistTaps}
         showsVerticalScrollIndicator={showsVerticalScrollIndicator}
+        overScrollMode={overScrollMode}
         bounces={bounces}
         extraScrollHeight={extraScrollHeight}
         extraHeight={extraHeight}

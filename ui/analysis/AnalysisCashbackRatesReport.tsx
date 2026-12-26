@@ -565,7 +565,7 @@ function MatrixTable({
         >
           <ScrollView
             horizontal
-            showsHorizontalScrollIndicator
+            showsHorizontalScrollIndicator={false}
             nestedScrollEnabled
             bounces
             contentContainerStyle={{ width: Math.max(scrollW, scrollAvail) }}

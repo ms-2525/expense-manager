@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AppPressable } from '@/ui/components/AppPressable';
+import { MotionView } from '@/ui/motion';
 import { useSms } from '@/ui/sms/SmsProvider';
 import { smsHelperText } from '@/ui/sms/smsHelperStyles';
 import { colors, radii, space } from '@/ui/theme/tokens';
@@ -13,31 +14,33 @@ export function SmsSyncErrorBanner() {
   }
 
   return (
-    <View style={styles.banner}>
-      <Text style={styles.message}>{syncError}</Text>
-      <View style={styles.actions}>
-        <AppPressable
-          onPress={() => {
-            if (syncing) return;
-            void refreshCatchUp();
-          }}
-          disabled={syncing}
-          accessibilityRole="button"
-          accessibilityLabel="Try SMS scan again"
-          style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
-        >
-          <Text style={styles.actionText}>Try again</Text>
-        </AppPressable>
-        <AppPressable
-          onPress={clearSyncError}
-          accessibilityRole="button"
-          accessibilityLabel="Dismiss SMS sync error"
-          style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
-        >
-          <Text style={styles.actionText}>Dismiss</Text>
-        </AppPressable>
+    <MotionView>
+      <View style={styles.banner}>
+        <Text style={styles.message}>{syncError}</Text>
+        <View style={styles.actions}>
+          <AppPressable
+            onPress={() => {
+              if (syncing) return;
+              void refreshCatchUp();
+            }}
+            disabled={syncing}
+            accessibilityRole="button"
+            accessibilityLabel="Try SMS scan again"
+            style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
+          >
+            <Text style={styles.actionText}>Try again</Text>
+          </AppPressable>
+          <AppPressable
+            onPress={clearSyncError}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss SMS sync error"
+            style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
+          >
+            <Text style={styles.actionText}>Dismiss</Text>
+          </AppPressable>
+        </View>
       </View>
-    </View>
+    </MotionView>
   );
 }
 

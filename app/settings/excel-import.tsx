@@ -52,6 +52,7 @@ import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { OutcomeFailedStep } from '@/ui/components/OutcomeFailedStep';
 import { Screen } from '@/ui/components/Screen';
 import { TransactionLedgerCard } from '@/ui/components/TransactionLedgerCard';
+import { SwapFadeView } from '@/ui/motion';
 import {
   ExcelImportErrorsStep,
   ExcelImportPickStep,
@@ -138,7 +139,9 @@ export default function ExcelImportScreen() {
       const db = await openAppDatabase();
       const [profile, workbook, context] = await Promise.all([
         getUserProfile(db, userId),
-        loadWorkbookFromUri(file.uri),
+        loadWorkbookFromUri(file.uri).catch(() => {
+          throw new Error(excelWorkbookOpenErrorMessage(file.name));
+        }),
         loadImportMasterContext(db, userId),
       ]);
       if (profile) {
@@ -221,87 +224,96 @@ export default function ExcelImportScreen() {
       edges={['bottom', 'left', 'right']}
       canvasTint={outcome ? outcomeWash(outcome) : undefined}
     >
-      {step === 'pick' || step === 'validating' ? (
-        <ExcelImportPickStep
-          file={file}
-          validating={step === 'validating'}
-          dropZoneIcon="📑"
-          dropZoneSubtitle={
-            '.xlsx · Transactions sheet only\nUp to 1,000 rows · other sheets ignored'
-          }
-          validatingTitle="Validating all rows…"
-          validatingSubtitle="Zod + domain rules. No rows are written until validation and your confirm both pass."
-          rules={[
-            'Only the Transactions sheet is read (master sheets ignored)',
-            'Account, category, payee names must already exist in the app',
-            'Subcategory must belong to that row’s category',
-            'Dates: YYYY-MM-DD or Excel date cells (not “01/08/26” text)',
-            'Amounts may include ₹ or $ (and spaces); still up to 2 decimals',
-            'A single Linked Transaction Id can be a live T-id or a Transaction Id in this file',
-            EXCEL_ADD_ONLY_PICK_RULE,
-            'One bad row fails the whole file — fix and re-import',
-          ]}
-          spinnerColor={colors.primaryInk}
-          onPick={() => void pickFile()}
-          onClear={() => {
-            clearFileKeepStep();
-            setValidated(null);
-          }}
-          onValidate={() => void runValidate()}
-          onCancel={() => router.back()}
-        />
-      ) : null}
+      <SwapFadeView swapKey={step} style={{ flex: 1 }}>
+        {step === 'pick' || step === 'validating' ? (
+          <ExcelImportPickStep
+            file={file}
+            validating={step === 'validating'}
+            dropZoneIcon="📑"
+            dropZoneSubtitle={
+              '.xlsx · Transactions sheet only\nUp to 1,000 rows · other sheets ignored'
+            }
+            validatingTitle="Validating all rows…"
+            validatingSubtitle="Zod + domain rules. No rows are written until validation and your confirm both pass."
+            rules={[
+              'Only the Transactions sheet is read (master sheets ignored)',
+              'Account, category, payee names must already exist in the app (payee matches by Name only)',
+              'Subcategory must belong to that row’s category',
+              'Required headers: Date + Type; optional / unused columns may be blank or omitted',
+              'Dates: YYYY-MM-DD or Excel date cells (not “01/08/26” text)',
+              'Amounts may include ₹ or $ (and spaces); still up to 2 decimals',
+              'Cashback %: blank = none; 0 or 0% = explicit 0%; Excel 5% cell = 5%; transfers cannot set %',
+              'Archived accounts cannot receive imported transactions (whole file refused)',
+              'A single Linked Transaction Id can be a live T-id or a Transaction Id in this file; Linked Parent Id (export) sets the parent; self-links refused',
+              EXCEL_ADD_ONLY_PICK_RULE,
+              'One bad row fails the whole file — fix and re-import',
+            ]}
+            spinnerColor={colors.primaryInk}
+            onPick={() => void pickFile()}
+            onClear={() => {
+              clearFileKeepStep();
+              setValidated(null);
+            }}
+            onValidate={() => void runValidate()}
+            onCancel={() => router.back()}
+          />
+        ) : null}
 
-      {step === 'errors' ? (
-        <ExcelImportErrorsStep
-          errorCount={errorCount}
-          errorCountDetail={rowCount > 0 ? ` in ${rowCount} rows` : undefined}
-          errors={errors}
-          heroSubtitle="All-or-nothing: fix the file, then pick it again. No partial write, no half ledger."
-          showBlockNote
-          blockNote={
-            <Text style={excelImportWizardStyles.blockNoteText}>
-              <Text style={excelImportWizardStyles.blockNoteStrong}>
-                Entire file blocked.{' '}
+        {step === 'errors' ? (
+          <ExcelImportErrorsStep
+            errorCount={errorCount}
+            errorCountDetail={
+              rowCount > 0
+                ? ` in ${rowCount} ${rowCount === 1 ? 'row' : 'rows'}`
+                : undefined
+            }
+            errors={errors}
+            heroSubtitle="All-or-nothing: fix the file, then pick it again. No partial write, no half ledger."
+            showBlockNote
+            blockNote={
+              <Text style={excelImportWizardStyles.blockNoteText}>
+                <Text style={excelImportWizardStyles.blockNoteStrong}>
+                  Entire file blocked.{' '}
+                </Text>
+                Fix the sheet (or re-download Template), then pick the file again.
               </Text>
-              Fix the sheet (or re-download Template), then pick the file again.
-            </Text>
-          }
-          onRepick={() => void pickFile().then(() => setStep('pick'))}
-          onBack={() => setStep('pick')}
-        />
-      ) : null}
+            }
+            onRepick={() => void pickFile().then(() => setStep('pick'))}
+            onBack={() => setStep('pick')}
+          />
+        ) : null}
 
-      {step === 'preview' || step === 'committing' ? (
-        <PreviewStep
-          validated={validated!}
-          sections={sections}
-          currencySymbol={currencySymbol}
-          amountFormat={amountFormat}
-          committing={step === 'committing'}
-          onConfirm={runCommit}
-          onCancel={resetAll}
-        />
-      ) : null}
+        {step === 'preview' || step === 'committing' ? (
+          <PreviewStep
+            validated={validated!}
+            sections={sections}
+            currencySymbol={currencySymbol}
+            amountFormat={amountFormat}
+            committing={step === 'committing'}
+            onConfirm={runCommit}
+            onCancel={resetAll}
+          />
+        ) : null}
 
-      {step === 'failed' ? (
-        <OutcomeFailedStep
-          title="Import failed"
-          message="Nothing was saved. Please try again."
-          detail={failMessage}
-          onTryAgain={() => {
-            setFailMessage(null);
-            setStep(validated ? 'preview' : 'pick');
-          }}
-        />
-      ) : null}
+        {step === 'failed' ? (
+          <OutcomeFailedStep
+            title="Import failed"
+            message="Nothing was saved. Please try again."
+            detail={failMessage}
+            onTryAgain={() => {
+              setFailMessage(null);
+              setStep(validated ? 'preview' : 'pick');
+            }}
+          />
+        ) : null}
 
-      {step === 'success' && commitResult ? (
-        <SuccessStep
-          result={commitResult}
-          onDone={() => router.back()}
-        />
-      ) : null}
+        {step === 'success' && commitResult ? (
+          <SuccessStep
+            result={commitResult}
+            onDone={() => router.back()}
+          />
+        ) : null}
+      </SwapFadeView>
 
       {noticeDialog}
     </Screen>
@@ -431,7 +443,11 @@ function SuccessStep({
 
   return (
     <View style={excelImportWizardStyles.flex}>
-      <ScrollView contentContainerStyle={styles.successPad}>
+      <ScrollView
+        contentContainerStyle={styles.successPad}
+        showsVerticalScrollIndicator={false}
+        overScrollMode="never"
+      >
         <View style={styles.successRing}>
           <Text style={styles.successCheck}>✓</Text>
         </View>
@@ -541,7 +557,7 @@ function SuccessRow({
 
 const styles = StyleSheet.create({
   listContent: {
-    paddingBottom: space[24],
+    paddingBottom: layout.screenBottomPadding,
   },
   previewHeader: {
     paddingBottom: space[4],
@@ -658,7 +674,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: space[40],
     paddingHorizontal: space[24],
-    paddingBottom: space[24],
+    paddingBottom: layout.screenBottomPadding,
   },
   successRing: {
     width: 72,

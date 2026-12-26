@@ -10,7 +10,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppPressable } from '@/ui/components/AppPressable';
-import { useOverlayMount } from '@/ui/motion';
+import { SwapFadeView, useOverlayMount } from '@/ui/motion';
 import { OverlayPortal } from '@/ui/overlay/OverlayHost';
 import { colors, fonts, fontSize, iconSize, radii, space } from '@/ui/theme/tokens';
 
@@ -85,7 +85,14 @@ export function AnalysisCalendarLandscape({
                 {scopeChrome}
                 {railChrome}
               </ScrollView>
-              <View style={styles.grid}>{panel ?? grid}</View>
+              <View style={styles.grid}>
+                <SwapFadeView
+                  swapKey={panel ? 'panel' : 'grid'}
+                  style={styles.gridFill}
+                >
+                  {panel ?? grid}
+                </SwapFadeView>
+              </View>
             </View>
           </View>
         </GestureHandlerRootView>
@@ -123,6 +130,11 @@ const styles = StyleSheet.create({
     minHeight: 0,
     paddingVertical: space[8],
     paddingHorizontal: space[6],
+  },
+  gridFill: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 0,
   },
   backBtn: {
     flexDirection: 'row',

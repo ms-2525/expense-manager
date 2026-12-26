@@ -31,6 +31,7 @@ import {
   colors,
   fonts,
   fontSize,
+  layout,
   radii,
   space,
 } from '@/ui/theme/tokens';
@@ -163,7 +164,7 @@ const styles = StyleSheet.create({
   },
   list: {
     gap: space[10],
-    paddingBottom: space[24],
+    paddingBottom: layout.screenBottomPadding,
   },
   card: {
     padding: space[14],

@@ -23,6 +23,7 @@ export {
   planAttachmentsZipFromBase64,
   planAttachmentsZipImport,
   type AttachmentZipMatchRecord,
+  type AttachmentsZipImportContext,
   type AttachmentsZipImportResult,
   type AttachmentsZipPlanResult,
 } from './importZip';
@@ -37,6 +38,8 @@ export {
 export {
   countPresentAttachmentFiles,
   exportAndSharePresentAttachments,
+  filterPresentAttachmentExportEntries,
+  listAttachmentExportEntries,
   listPresentAttachmentExportEntries,
   type ExportAndSharePresentResult,
 } from './exportAndSharePresent';

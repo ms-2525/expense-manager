@@ -108,6 +108,7 @@ const emptyMaps = (): ExportNameMaps => ({
   attachmentBytesTotal: new Map([['tx-1', 1_500_000]]),
   outflowBalanceAfterMinor: new Map([['tx-1', 9_750_00]]),
   inflowBalanceAfterMinor: new Map(),
+  recurringTemplateName: new Map(),
 });
 
 describe('joinExportList', () => {
@@ -133,7 +134,7 @@ describe('formatAttachmentBytesAsMb', () => {
     expect(formatAttachmentBytesAsMb(100 * 1024)).toBe('0.10');
     // 500 bytes → rounds to 0.00 MB
     expect(formatAttachmentBytesAsMb(500)).toBe('0.00');
-    expect(formatAttachmentBytesAsMb(0)).toBe('');
+    expect(formatAttachmentBytesAsMb(0)).toBe('0.00');
   });
 });
 
@@ -289,18 +290,57 @@ describe('buildExportWorkbook', () => {
     expect(sheet.getRow(2).getCell(idx + 1).value).toBe('');
   });
 
+  it('writes reward point value snapshot, recurring template name, and blank transfer cashback %', () => {
+    const maps = emptyMaps();
+    maps.recurringTemplateName = new Map([['rt-1', 'Rent']]);
+    const wb = buildExportWorkbook(
+      [
+        baseTx({ rewardPointValuePaise: 25, recurringTemplateId: 'rt-1' }),
+        baseTx({
+          id: 'tx-2',
+          displayId: 'T-000002',
+          type: 'transfer',
+          expenseAmountMinor: 0,
+          transferAmountMinor: 5_000,
+          cashbackPercentBp: 500,
+          rewardPointValuePaise: 100,
+          tagIds: [],
+        }),
+      ],
+      maps,
+    );
+    const sheet = wb.getWorksheet('Transactions') as {
+      getRow: (n: number) => { getCell: (i: number) => { value: unknown } };
+    };
+    const cell = (row: number, header: (typeof EXPORT_HEADERS)[number]) =>
+      sheet.getRow(row).getCell(EXPORT_HEADERS.indexOf(header) + 1).value;
+    expect(cell(2, 'Reward Point Value')).toBe('0.25');
+    expect(cell(2, 'Recurring Template')).toBe('Rent');
+    expect(cell(3, 'Cashback Percent')).toBe('');
+    expect(cell(3, 'Reward Point Value')).toBe('1.00');
+  });
+
   it('writes Accounts sheet first when Include masters is on', () => {
     const wb = buildExportWorkbook([baseTx()], emptyMaps(), {
       includeMasters: true,
       masters: emptyMasterExportPayload({
+        accountTypes: [
+          {
+            name: 'Credit card',
+            isCreditCard: true,
+            isSystem: true,
+            sortOrder: 1,
+          },
+        ],
         accounts: [
           {
             name: 'CC_AXIS ACE',
             accountType: 'Credit card',
             icon: '💳',
-            openingBalanceMinor: 30_687_16,
+            isCreditCard: true,
+            openingBalanceMinor: -30_687_16,
             openingAsOfDate: '2025-03-31',
-            currentBalanceMinor: 25_000_00,
+            currentBalanceMinor: -25_000_00,
             creditLimitMinor: 200_000_00,
             billingCycleDay: 15,
             paymentGracePeriodDays: 20,
@@ -309,6 +349,8 @@ describe('buildExportWorkbook', () => {
             rewardPointValuePaise: 25,
             notes: 'IFSC in locker',
             attachments: 'passbook.jpg',
+            sortOrder: 2,
+            colorHex: '#123456',
           },
         ],
       }),
@@ -330,11 +372,25 @@ describe('buildExportWorkbook', () => {
     expect(accounts.getRow(1).getCell(12).value).toBe('Reward Point Value');
     expect(accounts.getRow(1).getCell(13).value).toBe('Notes');
     expect(accounts.getRow(1).getCell(14).value).toBe('Attachments');
+    expect(accounts.getRow(1).getCell(15).value).toBe('Sort Order');
+    expect(accounts.getRow(1).getCell(16).value).toBe('Color');
+    expect(accounts.getRow(2).getCell(4).value).toBe('30687.16');
+    expect(accounts.getRow(2).getCell(6).value).toBe('25000.00');
     expect(accounts.getRow(2).getCell(12).value).toBe('0.25');
     expect(accounts.getRow(2).getCell(13).value).toBe('IFSC in locker');
     expect(accounts.getRow(2).getCell(14).value).toBe('passbook.jpg');
-    expect(ACCOUNTS_HEADERS).toHaveLength(14);
+    expect(accounts.getRow(2).getCell(15).value).toBe(2);
+    expect(accounts.getRow(2).getCell(16).value).toBe('#123456');
+    expect(ACCOUNTS_HEADERS).toHaveLength(16);
 
+    expect(wb.getWorksheet('Account Types')).toBeDefined();
+    const accountTypes = wb.getWorksheet('Account Types') as {
+      getRow: (n: number) => { getCell: (i: number) => { value: unknown } };
+    };
+    expect(accountTypes.getRow(2).getCell(1).value).toBe('Credit card');
+    expect(accountTypes.getRow(2).getCell(2).value).toBe('Yes');
+    expect(accountTypes.getRow(2).getCell(3).value).toBe('Yes');
+    expect(accountTypes.getRow(2).getCell(4).value).toBe(1);
     expect(wb.getWorksheet('Categories')).toBeDefined();
     expect(wb.getWorksheet(MASTER_SHEET_BILL_TRACKERS)).toBeDefined();
     expect(wb.getWorksheet(MASTER_SHEET_RECURRING)).toBeDefined();
@@ -354,6 +410,7 @@ describe('buildExportWorkbook', () => {
             paymentGracePeriodDays: 20,
             notes: 'CVV in locker',
             attachments: 'bill.pdf',
+            sortOrder: 3,
           },
         ],
         recurring: [
@@ -420,6 +477,7 @@ describe('buildExportWorkbook', () => {
     expect(trackers.getRow(2).getCell(1).value).toBe('Amex');
     expect(trackers.getRow(2).getCell(5).value).toBe('CVV in locker');
     expect(trackers.getRow(2).getCell(6).value).toBe('bill.pdf');
+    expect(trackers.getRow(2).getCell(7).value).toBe(3);
 
     const recurring = wb.getWorksheet(MASTER_SHEET_RECURRING) as {
       getRow: (n: number) => { getCell: (i: number) => { value: unknown } };
@@ -476,6 +534,9 @@ describe('buildExportWorkbook', () => {
     const linkedIdx = EXPORT_HEADERS.indexOf('Linked Transaction Id') + 1;
     expect(sheet.getRow(2).getCell(linkedIdx).value).toBe('T-000011');
     expect(sheet.getRow(3).getCell(linkedIdx).value).toBe('T-000010');
+    const parentIdx = EXPORT_HEADERS.indexOf('Linked Parent Id') + 1;
+    expect(sheet.getRow(2).getCell(parentIdx).value).toBe('');
+    expect(sheet.getRow(3).getCell(parentIdx).value).toBe('T-000010');
   });
 
   it('omits Accounts when Include masters is off', () => {

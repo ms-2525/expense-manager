@@ -92,6 +92,7 @@ import {
   fonts,
   fontSize,
   iconSize,
+  layout,
   radii,
   space,
   textStyles,
@@ -811,7 +812,7 @@ const styles = StyleSheet.create({
     marginTop: space[24],
   },
   list: {
-    paddingBottom: space[24],
+    paddingBottom: layout.screenBottomPadding,
   },
   row: {
     gap: space[10],

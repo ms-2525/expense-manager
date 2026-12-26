@@ -29,7 +29,11 @@ export function OutcomeFailedStep({
 }) {
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={styles.pad}>
+      <ScrollView
+        contentContainerStyle={styles.pad}
+        showsVerticalScrollIndicator={false}
+        overScrollMode="never"
+      >
         <Text style={[styles.title, { color: outcomeTitleColor('failed') }]}>
           {title}
         </Text>

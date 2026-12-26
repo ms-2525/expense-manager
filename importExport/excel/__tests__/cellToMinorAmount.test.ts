@@ -29,6 +29,17 @@ describe('cellToMinorAmount', () => {
     expect(cellToMinorAmount(19.99, 'Expense Amount')).toBe(1999);
   });
 
+  it('rejects numeric cells with more than 2 decimals', () => {
+    expect(cellToMinorAmount(10.5, 'Expense Amount')).toBe(1050);
+    expect(() => cellToMinorAmount(10.505, 'Expense Amount')).toThrow(
+      /up to 2 decimals/i,
+    );
+    expect(() => cellToMinorAmount(1.005, 'Expense Amount')).toThrow(
+      /up to 2 decimals/i,
+    );
+    expect(cellToMinorAmount(0.1 + 0.2, 'Expense Amount')).toBe(30);
+  });
+
   it('treats empty text as 0', () => {
     expect(cellToMinorAmount('', 'Expense Amount')).toBe(0);
     expect(cellToMinorAmount(null, 'Expense Amount')).toBe(0);
@@ -57,6 +68,14 @@ describe('cellToCashbackBp', () => {
     expect(cellToCashbackBp('5.5')).toBe(550);
     expect(cellToCashbackBp(0.05)).toBe(500);
     expect(cellToCashbackBp('5')).toBe(500);
+  });
+
+  it('parses percent-fraction numeric cells without binary float noise', () => {
+    expect(cellToCashbackBp(0.05)).toBe(500);
+    expect(cellToCashbackBp(0.029)).toBe(290);
+    expect(cellToCashbackBp(0.145)).toBe(1450);
+    expect(cellToCashbackBp(0.0055)).toBe(55);
+    expect(() => cellToCashbackBp(0.00001)).toThrow(/Cashback %/);
   });
 
   it('keeps 1 as 1% (not Excel 100%) and treats 0.5 as 50%', () => {

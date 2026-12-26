@@ -4,7 +4,7 @@
  * Entity screens pass copy + storage seams only (ticket 04b).
  */
 
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Keyboard, Text, View } from 'react-native';
 
 import {
@@ -152,6 +152,11 @@ type EditorState<T> =
   | { mode: 'create' }
   | { mode: 'edit'; row: T }
   | null;
+
+/** Stable row chrome so typing in the editor does not re-render the list. */
+function manageRowChromeCustom(): 'custom' {
+  return 'custom';
+}
 
 export function SimpleMasterManageScreen<T>({
   config,
@@ -349,6 +354,43 @@ export function SimpleMasterManageScreen<T>({
       ]
     : undefined;
 
+  const renderRowBody = useCallback(
+    (item: T) => (
+      <>
+        <ManageRowTitle
+          title={displayName(item)}
+          icon={config.showIcon ? config.getIcon?.(item) : undefined}
+        />
+        {config.renderRowBelowTitle?.(item)}
+      </>
+    ),
+    [config, displayName],
+  );
+
+  const emptyList = useMemo(
+    () => (
+      <ManageListEmpty
+        searching={searching}
+        icon={config.emptyIcon}
+        title={config.emptyTitle}
+        body={config.emptyBody}
+        actionLabel={config.addAccessibilityLabel}
+        onAction={() => {
+          if (!busy) openCreate();
+        }}
+      />
+    ),
+    [
+      searching,
+      config.emptyIcon,
+      config.emptyTitle,
+      config.emptyBody,
+      config.addAccessibilityLabel,
+      busy,
+      openCreate,
+    ],
+  );
+
   const paint = listRefreshPaint({
     loading,
     error,
@@ -409,28 +451,9 @@ export function SimpleMasterManageScreen<T>({
         sortableEnabled={!searchOpen}
         onDragEnd={onDragEnd}
         onPressItem={openEdit}
-        rowChrome={() => 'custom'}
-        empty={
-          <ManageListEmpty
-            searching={searching}
-            icon={config.emptyIcon}
-            title={config.emptyTitle}
-            body={config.emptyBody}
-            actionLabel={config.addAccessibilityLabel}
-            onAction={() => {
-              if (!busy) openCreate();
-            }}
-          />
-        }
-        renderBody={(item) => (
-          <>
-            <ManageRowTitle
-              title={displayName(item)}
-              icon={config.showIcon ? config.getIcon?.(item) : undefined}
-            />
-            {config.renderRowBelowTitle?.(item)}
-          </>
-        )}
+        rowChrome={manageRowChromeCustom}
+        empty={emptyList}
+        renderBody={renderRowBody}
       />
 
       <MasterEditorModal
@@ -441,11 +464,9 @@ export function SimpleMasterManageScreen<T>({
             : config.editorTitleCreate
         }
         name={editName}
-        onChangeName={(raw) =>
-          setEditName(
-            config.normalizeName ? config.normalizeName(raw) : raw,
-          )
-        }
+        // Echo the raw typed text: the buffered input requires an exact echo
+        // while typing (normalize on open/save, not per keystroke).
+        onChangeName={setEditName}
         nameLabel={config.nameLabel}
         namePlaceholder={config.namePlaceholder}
         namePrefix={config.namePrefix}

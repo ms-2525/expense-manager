@@ -14,8 +14,10 @@ import {
   listBillTrackers,
 } from '@/features/billTracker';
 import type { AppDatabase } from '@/storage/local';
+import { runDbReadSnapshot } from '@/storage/local/dbWrite';
 import {
   getMasterScopeMap,
+  listAccountTypes,
   listAccountsIncludingArchived,
   listAllAccountNoteAttachments,
   listAllAccountNotes,
@@ -55,9 +57,17 @@ export async function loadExportData(
   db: AppDatabase,
   userId: string,
 ): Promise<LoadedExportData> {
+  return runDbReadSnapshot(db, () => loadExportDataInSnapshot(db, userId));
+}
+
+async function loadExportDataInSnapshot(
+  db: AppDatabase,
+  userId: string,
+): Promise<LoadedExportData> {
   const [
     transactions,
     accounts,
+    accountTypes,
     categories,
     subcategories,
     paymentModes,
@@ -77,6 +87,7 @@ export async function loadExportData(
   ] = await Promise.all([
     listAllTransactions(db, userId),
     listAccountsIncludingArchived(db, userId),
+    listAccountTypes(db, userId),
     listCategories(db, userId, { allAccounts: true }),
     listAllSubcategories(db, userId, { allAccounts: true }),
     listPaymentModes(db, userId, { allAccounts: true }),
@@ -125,6 +136,11 @@ export async function loadExportData(
     attachmentBytesTotal.set(att.transactionId, prev + att.byteSize);
   }
 
+  const recurringTemplateName = new Map(
+    recurringTemplates
+      .map((r) => [r.id, r.name?.trim() ?? ''] as const)
+      .filter(([, name]) => name.length > 0),
+  );
   const displayIdByUuid = new Map(
     transactions.map((t) => [t.id, t.displayId]),
   );
@@ -198,6 +214,7 @@ export async function loadExportData(
         name: a.name,
         accountType: a.type,
         icon: a.icon,
+        isCreditCard: a.isCreditCard,
         openingBalanceMinor: a.openingBalanceMinor,
         openingAsOfDate: a.openingAsOfDate,
         currentBalanceMinor:
@@ -213,8 +230,16 @@ export async function loadExportData(
         attachments: joinExportList(
           note ? (accountNoteFilesByNoteId.get(note.id) ?? []) : [],
         ),
+        sortOrder: a.sortOrder,
+        colorHex: a.colorHex,
       };
     }),
+    accountTypes: accountTypes.map((t) => ({
+      name: t.name,
+      isCreditCard: t.isCreditCard,
+      isSystem: t.isSystem,
+      sortOrder: t.sortOrder,
+    })),
     billTrackers: billTrackers.map((t) => {
       const note = noteByTrackerId.get(t.id);
       return {
@@ -226,6 +251,7 @@ export async function loadExportData(
         attachments: joinExportList(
           note ? (trackerNoteFilesByNoteId.get(note.id) ?? []) : [],
         ),
+        sortOrder: t.sortOrder,
       };
     }),
     categories: globalCategories.map((c) => ({
@@ -233,6 +259,7 @@ export async function loadExportData(
       kind: c.kind,
       icon: c.icon,
       isInvestment: c.isInvestment,
+      sortOrder: c.sortOrder,
     })),
     subcategories: isGlobalSub
       ? subcategories
@@ -244,19 +271,26 @@ export async function loadExportData(
               categoryName: parent?.name ?? '',
               name: s.name,
               icon: s.icon,
+              sortOrder: s.sortOrder,
             };
           })
+          // Defensive skip for an orphan parent: a blank Category cell would
+          // fail master import validation.
           .filter((s) => s.categoryName.length > 0)
       : [],
     paymentModes: isGlobalMode
       ? paymentModes
           .filter((m) => m.accountId == null)
-          .map((m) => ({ name: m.name, icon: m.icon }))
+          .map((m) => ({
+            name: m.name,
+            icon: m.icon,
+            sortOrder: m.sortOrder,
+          }))
       : [],
     tags: isGlobalTag
       ? tags
           .filter((t) => t.accountId == null)
-          .map((t) => ({ name: t.name }))
+          .map((t) => ({ name: t.name, sortOrder: t.sortOrder }))
       : [],
     payees: isGlobalPayee
       ? payees
@@ -265,12 +299,16 @@ export async function loadExportData(
             name: p.name,
             icon: p.icon,
             aliases: (aliasesByPayee.get(p.id) ?? []).join(', '),
+            sortOrder: p.sortOrder,
           }))
       : [],
     cashbackRates: isGlobalCb
       ? cashbackRates
           .filter((r) => r.accountId == null)
-          .map((r) => ({ percentBp: r.percentBp }))
+          .map((r) => ({
+            percentBp: r.percentBp,
+            sortOrder: r.sortOrder,
+          }))
       : [],
     recurring: recurringTemplates.map((r) => ({
       name: r.name ?? '',
@@ -379,6 +417,7 @@ export async function loadExportData(
       attachmentBytesTotal,
       outflowBalanceAfterMinor: balanceMaps.outflowBalanceAfterMinor,
       inflowBalanceAfterMinor: balanceMaps.inflowBalanceAfterMinor,
+      recurringTemplateName,
     },
     accounts: accountMeta,
     masters,

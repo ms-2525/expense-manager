@@ -38,14 +38,16 @@ import {
   LedgerDaySectionListEmpty,
 } from '@/ui/components/LedgerDaySectionList';
 import { LedgerLoadNextButton } from '@/ui/components/LedgerLoadNextButton';
-import { LedgerScrollToTop } from '@/ui/components/LedgerScrollToTop';
 import { RECENT_TXN_PAGE_SIZE } from '@/ui/components/recentTxnPaging';
 import { Screen } from '@/ui/components/Screen';
+import {
+  SCROLL_TO_TOP_CLEARANCE,
+  SCROLL_TO_TOP_THRESHOLD,
+  ScrollToTopButton,
+} from '@/ui/components/ScrollToTopButton';
 import { TransactionLedgerCard } from '@/ui/components/TransactionLedgerCard';
 import { useRestoreTxnListScroll } from '@/ui/analysis/useRestoreTxnListScroll';
-import { space } from '@/ui/theme/tokens';
-
-const SCROLL_TOP_THRESHOLD = 120;
+import { layout } from '@/ui/theme/tokens';
 
 export type LedgerLineGroup = LedgerDayLineGroup<AccountLedgerLine>;
 
@@ -193,7 +195,7 @@ export function AccountLedgerTxnListScreen({
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       txnListScroll.handleScroll(event);
       setShowScrollTop(
-        event.nativeEvent.contentOffset.y > SCROLL_TOP_THRESHOLD,
+        event.nativeEvent.contentOffset.y > SCROLL_TO_TOP_THRESHOLD,
       );
     },
     [txnListScroll.handleScroll],
@@ -226,11 +228,11 @@ export function AccountLedgerTxnListScreen({
   ) : null;
 
   return (
-    <View style={styles.screenRoot}>
-      <Screen
-        edges={['left', 'right', 'bottom']}
-        contentStyle={styles.screenFlex}
-      >
+    <Screen
+      edges={['left', 'right', 'bottom']}
+      contentStyle={styles.screenFlex}
+    >
+      <View style={styles.listFlex}>
         <LedgerDaySectionList
           ref={scrollRef as never}
           style={styles.listFlex}
@@ -250,7 +252,11 @@ export function AccountLedgerTxnListScreen({
           amountDisplayFormat={amountDisplayFormat}
           ListHeaderComponent={listHeader}
           contentContainerStyle={
-            sections.length === 0 ? styles.emptyContainer : styles.listPadBleed
+            sections.length === 0
+              ? styles.emptyContainer
+              : showScrollTop
+                ? [styles.listPadBleed, styles.listPadScrollTop]
+                : styles.listPadBleed
           }
           ListEmptyComponent={
             <LedgerDaySectionListEmpty>
@@ -284,19 +290,19 @@ export function AccountLedgerTxnListScreen({
             />
           )}
         />
-      </Screen>
-      <LedgerScrollToTop visible={showScrollTop} onPress={scrollToTop} />
-    </View>
+        <ScrollToTopButton visible={showScrollTop} onPress={scrollToTop} />
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screenRoot: { flex: 1 },
   screenFlex: { flex: 1 },
   listFlex: { flex: 1 },
-  listPadBleed: { paddingBottom: space[52] },
+  listPadBleed: { paddingBottom: layout.screenBottomPadding },
+  listPadScrollTop: { paddingBottom: SCROLL_TO_TOP_CLEARANCE },
   emptyContainer: {
     flexGrow: 1,
-    paddingBottom: space[52],
+    paddingBottom: layout.screenBottomPadding,
   },
 });

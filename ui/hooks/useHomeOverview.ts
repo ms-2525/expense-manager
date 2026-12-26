@@ -28,6 +28,7 @@ import {
   type AmountDisplayFormat,
   type HomePeriodFlowTotals,
 } from '@/domain/money';
+import type { HubWarningKind } from '@/domain/creditCardStatus';
 import {
   groupAccountsByTypeOrder,
   partitionAccountsByArchived,
@@ -38,6 +39,7 @@ import {
   listAccountTypes,
   listAccountsIncludingArchived,
   listHomeAccountMoneyData,
+  loadCreditCardStatusList,
   openAppDatabase,
   readHomeMoneyPaintCache,
   updateHomePeriod,
@@ -50,6 +52,7 @@ import {
 } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import { hubWarningKind } from '@/ui/cards/hubDueSoon';
 import { type MoneyColorRole } from '@/ui/presentation';
 
 function stateFromPaint(paint: HomeMoneyPaintCache): HomeOverviewState {
@@ -59,6 +62,7 @@ function stateFromPaint(paint: HomeMoneyPaintCache): HomeOverviewState {
     groupAccountsByType: paint.groupAccountsByType,
     lastTxnById: paint.lastTxnById,
     lastTxnReconciledById: paint.lastTxnReconciledById ?? new Map(),
+    cardWarningByAccountId: paint.cardWarningByAccountId ?? new Map(),
     balancesById: paint.balancesById,
     periodStatLines: paint.periodStatLines,
     currencySymbol: paint.currencySymbol,
@@ -79,6 +83,7 @@ function emptyHomeState(): HomeOverviewState {
     groupAccountsByType: false,
     lastTxnById: new Map(),
     lastTxnReconciledById: new Map(),
+    cardWarningByAccountId: new Map(),
     balancesById: new Map(),
     periodStatLines: [],
     currencySymbol: '₹',
@@ -140,6 +145,7 @@ type HomeOverviewState = {
   groupAccountsByType: boolean;
   lastTxnById: Map<string, string>;
   lastTxnReconciledById: Map<string, boolean>;
+  cardWarningByAccountId: Map<string, HubWarningKind>;
   balancesById: Map<string, number>;
   periodStatLines: HomeAccountMoneyData['periodStatLines'];
   currencySymbol: string;
@@ -198,11 +204,19 @@ export function useHomeOverview() {
         const epoch = getPaintEpoch();
         const applied = await withPaintLoadTiming('home-overview', async () => {
           const db = await openAppDatabase();
-          const [accounts, accountTypes, profile] = await Promise.all([
-            listAccountsIncludingArchived(db, userId),
-            listAccountTypes(db, userId),
-            getUserProfile(db, userId),
-          ]);
+          const [accounts, accountTypes, profile, cardStatuses] =
+            await Promise.all([
+              listAccountsIncludingArchived(db, userId),
+              listAccountTypes(db, userId),
+              getUserProfile(db, userId),
+              // Badge warning only — never fail Home if card status cannot load.
+              loadCreditCardStatusList(db, userId).catch(() => null),
+            ]);
+          const cardWarningByAccountId = new Map<string, HubWarningKind>();
+          for (const card of cardStatuses?.cards ?? []) {
+            const kind = hubWarningKind(card.hub);
+            if (kind) cardWarningByAccountId.set(card.hub.accountId, kind);
+          }
           // Slim money projection: balances + period stats + last-txn meta.
           const {
             balancesById,
@@ -250,6 +264,7 @@ export function useHomeOverview() {
               groupAccountsByType: profile?.groupAccountsByType ?? false,
               lastTxnById: lastTxnDateById,
               lastTxnReconciledById,
+              cardWarningByAccountId,
               balancesById,
               periodStatLines,
               currencySymbol: profile?.currencySymbol ?? '₹',
@@ -273,6 +288,7 @@ export function useHomeOverview() {
                 periodStatLines: next.periodStatLines,
                 lastTxnById: next.lastTxnById,
                 lastTxnReconciledById: next.lastTxnReconciledById,
+                cardWarningByAccountId: next.cardWarningByAccountId,
                 currencySymbol: next.currencySymbol,
                 dateDisplayFormat: next.dateDisplayFormat,
                 amountDisplayFormat: next.amountDisplayFormat,

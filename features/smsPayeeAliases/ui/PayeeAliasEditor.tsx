@@ -21,7 +21,6 @@ import {
   smsKeywordAddAccent,
 } from '@/ui/sms/SmsKeywordChips';
 import { SmsTitleWithCount } from '@/ui/sms/SmsTitleWithCount';
-import { useOverlayFieldReady } from '@/ui/components/overlaySheetReady';
 import { space } from '@/ui/theme/tokens';
 
 import {
@@ -49,9 +48,6 @@ export function PayeeAliasEditor({
 }: Props) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [draft, setDraft] = useState('');
-  // Single-field popup: keyboard opens by itself once the sheet has landed
-  // (shared gate — same for master Name, Rename file, Reversal amount).
-  const fieldReady = useOverlayFieldReady(dialogOpen);
 
   function openDialog() {
     if (disabled) return;
@@ -123,6 +119,7 @@ export function PayeeAliasEditor({
       <CenteredOverlay
         visible={dialogOpen}
         onDismiss={closeDialog}
+        keepKeyboardOnOpen
         bodyStyle={selectSheetStyles.sheet}
         footer={
           <OverlaySheetFooter>
@@ -146,7 +143,6 @@ export function PayeeAliasEditor({
           aliases.
         </Text>
         <OverlayAutofocusField
-          ready={fieldReady}
           dense
           label="Alias"
           value={draft}

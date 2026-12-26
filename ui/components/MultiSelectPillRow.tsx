@@ -111,8 +111,9 @@ export function MultiSelectPillRow({
 
   const showSearch = options.length >= searchThreshold;
   const listMaxHeight = useMemo(
-    () => selectSheetListMaxHeight(filteredSheet.length, windowHeight),
-    [filteredSheet.length, windowHeight],
+    // Unfiltered count keeps the sheet from resizing while searching.
+    () => selectSheetListMaxHeight(options.length, windowHeight),
+    [options.length, windowHeight],
   );
   const noMasters = options.length === 0;
   const chooseDisabled = disabled || noMasters;
@@ -163,7 +164,7 @@ export function MultiSelectPillRow({
         accessibilityState={{ disabled: chooseDisabled }}
         disabled={chooseDisabled}
         onPress={openSheet}
-        style={styles.chipsHit}
+        style={({ pressed }) => [styles.chipsHit, pressed && styles.pressed]}
       >
         {selectedOptions.length === 0 && chooseDisabled ? (
           <Text style={fieldValueMutedTypography}>
@@ -240,7 +241,7 @@ export function MultiSelectPillRow({
         accessibilityState={{ disabled: chooseDisabled }}
         disabled={chooseDisabled}
         onPress={openSheet}
-        style={styles.displayHit}
+        style={({ pressed }) => [styles.displayHit, pressed && styles.pressed]}
       >
         {selectedOptions.length === 0 ? (
           <Text style={fieldValueMutedTypography} numberOfLines={1}>
@@ -359,7 +360,11 @@ function SheetRow({
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selected }}
       onPress={onPress}
-      style={[styles.sheetRow, selected && styles.sheetRowSelected]}
+      style={({ pressed }) => [
+        styles.sheetRow,
+        selected && styles.sheetRowSelected,
+        pressed && styles.pressed,
+      ]}
     >
       <Text
         style={[styles.sheetRowLabel, selected && styles.sheetRowLabelSelected]}
@@ -497,5 +502,8 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textAlign: 'center',
     paddingVertical: space[20],
+  },
+  pressed: {
+    opacity: 0.85,
   },
 });

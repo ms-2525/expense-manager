@@ -1,19 +1,8 @@
 /**
- * Where the cash-flow calendar day/chip transaction list renders.
- * Landscape is already a Modal — never stack CenteredOverlay on it.
+ * Rail / Android Back while the wide cash-flow calendar (Modal) is open.
+ * Its day/chip transaction list is hosted inside that Modal pane; portrait
+ * opens the full-page `/analysis/transactions` route instead.
  */
-
-export type CalendarSheetHost = 'none' | 'modal' | 'hosted';
-
-export function calendarTransactionSheetHost(
-  landscape: boolean,
-  sheetVisible: boolean,
-): CalendarSheetHost {
-  if (!sheetVisible) return 'none';
-  return landscape ? 'hosted' : 'modal';
-}
-
-/** Rail / Android Back while the wide calendar is open. */
 export function landscapeOverlayBackAction(
   sheetVisible: boolean,
 ): 'dismiss-sheet' | 'close-landscape' {

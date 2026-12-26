@@ -1,46 +1,42 @@
 /**
  * Credit-card statement landing: category spend, Paid tile, Show all.
+ * Transaction drills open full-page routes (no transaction popup).
  */
 
-import { useRouter, type Href } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { AnalysisLine, HubCategoryRow } from '@/domain/analysis';
-import {
-  partitionStatementLines,
-  prevDueIsoForCycle,
-  buildStatementChargeCategoryRows,
-  statementChargesForCategory,
-  statementChargesForSubcategory,
-} from '@/domain/creditCardStatus';
+import type { HubCategoryRow } from '@/domain/analysis';
+import { buildStatementChargeCategoryRows } from '@/domain/creditCardStatus';
 import { todayIsoLocal } from '@/domain/dates';
 import { summarizeLedgerLines } from '@/domain/money';
 import type { AccountLedgerLine } from '@/storage/local';
-import {
-  AccountLedgerError,
-  AccountLedgerLoading,
-  useAccountLedgerHeaderActions,
-} from '@/ui/accounts/accountLedgerChrome';
+import { useAccountLedgerHeaderActions } from '@/ui/accounts/accountLedgerChrome';
 import { AnalysisHubCategoryList } from '@/ui/analysis/AnalysisHubCategoryList';
 import { analysisPanelStyles } from '@/ui/analysis/analysisPanelStyles';
-import { AnalysisTransactionSheet } from '@/ui/analysis/AnalysisTransactionSheet';
-import type { AnalysisSheetLineGroup } from '@/ui/analysis/analysisSheetPaging';
-import { accountLedgerLineToAnalysisLine } from '@/ui/cards/accountLedgerLineToAnalysisLine';
-import { CardStatementPaidTile } from '@/ui/cards/CardStatementPaidTile';
 import {
   CardStatementCashbackReportSheet,
   type CardStatementCashbackReportChoice,
 } from '@/ui/cards/CardStatementCashbackReportSheet';
+import { CardStatementFallback } from '@/ui/cards/CardStatementFallback';
+import { CardStatementPaidTile } from '@/ui/cards/CardStatementPaidTile';
 import {
   cardStatementCashbackReportHref,
   type CardStatementCashbackReportScope,
 } from '@/ui/cards/cardStatementCashbackReportHref';
+import {
+  cardStatementDrillHref,
+  type CardStatementDrillSpec,
+} from '@/ui/cards/cardStatementDrill';
 import { cardStatementLandingPaint } from '@/ui/cards/cardStatementLandingPaint';
+import {
+  partitionStatementForCycle,
+  statementActivityEndIso,
+} from '@/ui/cards/cardStatementCycle';
 import { formatPeriodRangeLabel } from '@/ui/cards/cardsCopy';
 import { useCardStatementData } from '@/ui/cards/useCardStatementData';
 import { DashedFieldButton } from '@/ui/components/DashedFieldButton';
-import { EmptyState } from '@/ui/components/EmptyState';
 import { Screen } from '@/ui/components/Screen';
 import {
   accountPathSegment,
@@ -48,14 +44,6 @@ import {
 } from '@/ui/navigation/StackPathTitle';
 import { useStackPathTitle } from '@/ui/navigation/useStackPathTitle';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
-
-function statementActivityEndIso(
-  cycle: { isOpen: boolean; periodEndIso: string },
-  todayIso: string,
-): string {
-  if (!cycle.isOpen) return cycle.periodEndIso;
-  return todayIso < cycle.periodEndIso ? todayIso : cycle.periodEndIso;
-}
 
 function toHubRow(row: {
   categoryId: string;
@@ -67,23 +55,6 @@ function toHubRow(row: {
   return { ...row, priorAmountMinor: null };
 }
 
-type SheetQuery =
-  | { kind: 'all' }
-  | { kind: 'paid' }
-  | {
-      kind: 'category';
-      categoryId: string;
-      title: string;
-      titleIcon: string | null;
-    }
-  | {
-      kind: 'sub';
-      categoryId: string;
-      subcategoryId: string;
-      title: string;
-      titleIcon: string | null;
-    };
-
 export function CardStatementCategoryScreen({
   accountId,
   closeIso,
@@ -94,8 +65,6 @@ export function CardStatementCategoryScreen({
   const router = useRouter();
   const data = useCardStatementData(accountId);
   const todayIso = data.todayIso || todayIsoLocal();
-  const [sheetQuery, setSheetQuery] = useState<SheetQuery | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
   const [cashbackReportSheetOpen, setCashbackReportSheetOpen] = useState(false);
 
   const cycle = useMemo(() => {
@@ -109,22 +78,13 @@ export function CardStatementCategoryScreen({
 
   const partitioned = useMemo(() => {
     if (!cycle || !accountId) return { charges: [], paid: [] as AccountLedgerLine[] };
-    return partitionStatementLines(
-      data.allLinesNewest as AccountLedgerLine[],
-      {
-        accountId,
-        periodStartIso: cycle.periodStartIso,
-        activityEndIso: statementActivityEndIso(cycle, todayIso),
-        closeIso: cycle.periodEndIso,
-        dueIso: cycle.dueDateIso,
-        prevDueIso: prevDueIsoForCycle(
-          data.status?.cycles ?? [],
-          cycle.periodEndIso,
-          cycle.isOpen,
-        ),
-        isOpen: cycle.isOpen,
-      },
-    );
+    return partitionStatementForCycle({
+      allLinesNewest: data.allLinesNewest as AccountLedgerLine[],
+      accountId,
+      cycle,
+      cycles: data.status?.cycles ?? [],
+      todayIso,
+    });
   }, [
     cycle,
     accountId,
@@ -140,76 +100,6 @@ export function CardStatementCategoryScreen({
   );
 
   const paidMinor = summarizeLedgerLines(partitioned.paid).netMinor;
-
-  const toAnalysis = useCallback(
-    (lines: AccountLedgerLine[]): AnalysisLine[] => {
-      if (!data.ledger) return [];
-      return lines.map((line) =>
-        accountLedgerLineToAnalysisLine(line, data.ledger!.account),
-      );
-    },
-    [data.ledger],
-  );
-
-  const sheetLines = useMemo((): AnalysisLine[] => {
-    if (!sheetQuery) return [];
-    if (sheetQuery.kind === 'all') {
-      return toAnalysis([...partitioned.paid, ...partitioned.charges]);
-    }
-    if (sheetQuery.kind === 'paid') {
-      return toAnalysis(partitioned.paid);
-    }
-    if (sheetQuery.kind === 'category') {
-      return toAnalysis(
-        statementChargesForCategory(partitioned.charges, sheetQuery.categoryId),
-      );
-    }
-    return toAnalysis(
-      statementChargesForSubcategory(
-        partitioned.charges,
-        sheetQuery.categoryId,
-        sheetQuery.subcategoryId,
-      ),
-    );
-  }, [sheetQuery, partitioned, toAnalysis]);
-
-  const allLineGroups = useMemo((): AnalysisSheetLineGroup<AnalysisLine>[] => {
-    return [
-      {
-        key: 'paid',
-        title: 'Paid',
-        transactions: toAnalysis(partitioned.paid),
-        totalMinor: summarizeLedgerLines(partitioned.paid).netMinor,
-      },
-      {
-        key: 'charges',
-        title: 'Cycle charges',
-        transactions: toAnalysis(partitioned.charges),
-        totalMinor: summarizeLedgerLines(partitioned.charges).netMinor,
-      },
-    ];
-  }, [partitioned, toAnalysis]);
-
-  const sheetTitle = useMemo(() => {
-    if (!sheetQuery) return '';
-    if (sheetQuery.kind === 'all') return 'All transactions';
-    if (sheetQuery.kind === 'paid') return 'Paid';
-    return sheetQuery.title;
-  }, [sheetQuery]);
-
-  const sheetTitleIcon =
-    sheetQuery?.kind === 'category' || sheetQuery?.kind === 'sub'
-      ? sheetQuery.titleIcon
-      : null;
-
-  const periodSubtitle =
-    cycle && data.dateDisplayFormat
-      ? formatPeriodRangeLabel(
-          cycle.periodStartIso,
-          cycle.periodEndIso,
-          data.dateDisplayFormat,
-        )
-      : '';
 
   const pathSegments = useMemo((): StackPathSegment[] => {
     const accountSeg = data.ledger?.account
@@ -257,10 +147,15 @@ export function CardStatementCategoryScreen({
     [cashbackReportScope, router],
   );
 
-  const openSheet = useCallback((query: SheetQuery) => {
-    setSheetQuery(query);
-    setSheetOpen(true);
-  }, []);
+  const openDrill = useCallback(
+    (spec: CardStatementDrillSpec) => {
+      const id = accountId ?? data.ledger?.account.id;
+      const endIso = cycle?.periodEndIso ?? closeIso;
+      if (!id || !endIso) return;
+      router.push(cardStatementDrillHref(id, endIso, spec));
+    },
+    [accountId, closeIso, cycle?.periodEndIso, data.ledger?.account.id, router],
+  );
 
   const landing = cardStatementLandingPaint({
     loading: data.loading,
@@ -271,47 +166,17 @@ export function CardStatementCategoryScreen({
     hasCycle: cycle != null,
   });
 
-  if (landing === 'loading') {
-    return <AccountLedgerLoading />;
-  }
-  if (landing === 'error') {
+  if (landing !== 'ready') {
     return (
-      <AccountLedgerError
-        message={data.error ?? 'Could not load statement.'}
+      <CardStatementFallback
+        landing={landing}
+        error={data.error}
         onRetry={data.reload}
+        onBack={() => router.back()}
       />
     );
   }
-  if (landing === 'notFound') {
-    return (
-      <Screen edges={['left', 'right', 'bottom']}>
-        <View style={styles.center}>
-          <EmptyState
-            icon="card-outline"
-            title="Card not found"
-            body="This card is not on this phone."
-            actionLabel="Back to Cards"
-            onAction={() => router.back()}
-          />
-        </View>
-      </Screen>
-    );
-  }
-  if (landing === 'cycleMissing' || !data.ledger) {
-    return (
-      <Screen edges={['left', 'right', 'bottom']}>
-        <View style={styles.center}>
-          <EmptyState
-            icon="card-outline"
-            title="Statement not found"
-            body="This cycle is not on this phone."
-            actionLabel="Back"
-            onAction={() => router.back()}
-          />
-        </View>
-      </Screen>
-    );
-  }
+  if (!data.ledger) return null;
 
   return (
     <View style={styles.root}>
@@ -328,7 +193,7 @@ export function CardStatementCategoryScreen({
             emptyText="Cycle charges for this statement will show here by category."
             nameAlwaysExpands
             onCategoryPress={(category) =>
-              openSheet({
+              openDrill({
                 kind: 'category',
                 categoryId: category.categoryId,
                 title: category.categoryName,
@@ -336,7 +201,7 @@ export function CardStatementCategoryScreen({
               })
             }
             onSubcategoryPress={(category, sub) =>
-              openSheet({
+              openDrill({
                 kind: 'sub',
                 categoryId: category.categoryId,
                 subcategoryId: sub.subcategoryId,
@@ -349,34 +214,23 @@ export function CardStatementCategoryScreen({
             amountMinor={paidMinor}
             currencySymbol={data.currencySymbol}
             amountDisplayFormat={data.amountDisplayFormat}
-            onPress={() => openSheet({ kind: 'paid' })}
+            onPress={() =>
+              openDrill({ kind: 'paid', title: 'Paid', titleIcon: null })
+            }
           />
           <DashedFieldButton
             label="Show all transactions"
-            onPress={() => openSheet({ kind: 'all' })}
+            onPress={() =>
+              openDrill({
+                kind: 'all',
+                title: 'All transactions',
+                titleIcon: null,
+              })
+            }
             style={styles.showAll}
           />
         </View>
       </Screen>
-      <AnalysisTransactionSheet
-        visible={sheetOpen && sheetQuery != null}
-        title={sheetTitle}
-        titleIcon={sheetTitleIcon}
-        compactHeader
-        subtitle={periodSubtitle}
-        currencySymbol={data.currencySymbol}
-        amountDisplayFormat={data.amountDisplayFormat}
-        dateDisplayFormat={data.dateDisplayFormat}
-        accountFilterId={accountId ?? data.ledger.account.id}
-        transactions={sheetLines}
-        lineGroups={sheetQuery?.kind === 'all' ? allLineGroups : undefined}
-        groupByDay
-        onClose={() => setSheetOpen(false)}
-        onReopen={() => setSheetOpen(true)}
-        onPressTransaction={(transactionId) =>
-          router.push(`/transactions/${transactionId}` as Href)
-        }
-      />
       <CardStatementCashbackReportSheet
         visible={cashbackReportSheetOpen}
         onDismiss={() => setCashbackReportSheetOpen(false)}
@@ -388,12 +242,6 @@ export function CardStatementCategoryScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: space[24],
-  },
   showAll: {
     marginTop: space[6],
   },

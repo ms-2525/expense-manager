@@ -40,7 +40,6 @@ import {
   matchesTransactionSearch,
   searchLoadAccountId,
   transactionPrimaryAmountMinor,
-  type TransactionSearchCandidate,
   type TransactionSearchFilters,
 } from '@/domain/transactions';
 import {
@@ -60,6 +59,7 @@ import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { HeaderIconButton } from '@/ui/components/AppHeader';
 import { hideSearchKeyboard } from '@/ui/components/SearchQueryField';
+import { focusHostTextInput } from '@/ui/components/focusHostTextInput';
 import { TransactionSearchQueryField } from '@/ui/components/TransactionSearchQueryField';
 import { headerIconBadgeText } from '@/ui/components/headerIconBadge';
 import { EmptyState } from '@/ui/components/EmptyState';
@@ -75,11 +75,13 @@ import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLe
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
+import { afterHostImeFocus } from '@/ui/motion';
 import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import { useRestoreTxnListScroll } from '@/ui/analysis/useRestoreTxnListScroll';
 import { publishTransactionLinkPick } from '@/ui/navigation/transactionLinkPick';
 import { parseSearchRouteAccountIds } from '@/ui/navigation/transactionSearchRoute';
 import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
+import { transactionSearchCandidateFromRow } from '@/ui/presentation/transactionSearchCandidate';
 import {
   searchEmptyBody,
   searchResultCountLabel,
@@ -97,6 +99,7 @@ import {
   colors,
   fonts,
   fontSize,
+  layout,
   space,
 } from '@/ui/theme/tokens';
 
@@ -124,37 +127,6 @@ function paramOne(
 ): string | undefined {
   if (value == null) return undefined;
   return Array.isArray(value) ? value[0] : value;
-}
-
-function toCandidate(
-  row: GlobalRecentTransaction,
-  archivedAccountIds: ReadonlySet<string>,
-): TransactionSearchCandidate {
-  const outflowArchived =
-    row.outflowAccountId != null && archivedAccountIds.has(row.outflowAccountId);
-  const inflowArchived =
-    row.inflowAccountId != null && archivedAccountIds.has(row.inflowAccountId);
-  return {
-    id: row.id,
-    displayId: row.displayId,
-    transactionDate: row.transactionDate,
-    type: row.type,
-    remarks: row.remarks,
-    amountMinor: row.amountMinor,
-    outflowAccountId: row.outflowAccountId,
-    inflowAccountId: row.inflowAccountId,
-    categoryId: row.categoryId,
-    subcategoryId: row.subcategoryId,
-    payeeId: row.payeeId,
-    paymentModeId: row.paymentModeId,
-    linkedTransactionId: row.linkedTransactionId,
-    isReconciled: row.isReconciled,
-    status: row.status,
-    tagIds: row.tagIds,
-    categoryIsInvestment: row.categoryIsInvestment,
-    touchesArchivedAccount: outflowArchived || inflowArchived,
-    cashbackPercentBp: row.cashbackPercentBp,
-  };
 }
 
 export default function TransactionSearchScreen() {
@@ -226,6 +198,7 @@ export default function TransactionSearchScreen() {
     useSoftRefreshLoading(true);
   const [error, setError] = useState<string | null>(null);
   const searchInputRef = useRef<TextInput>(null);
+  const filterWasOpenRef = useRef(false);
   const listRef = useRef<{
     scrollToOffset?: (opts: { offset: number; animated?: boolean }) => void;
   } | null>(null);
@@ -233,9 +206,28 @@ export default function TransactionSearchScreen() {
 
   // After the native sheet enter — same gate as Add transaction. Focusing
   // during fade_from_bottom opens the IME mid-slide and chops the animation.
+  // Returning from the filter sheet waits for its Modal exit before focusing,
+  // and Android retries are owned by focusHostTextInput.
   useEffect(() => {
-    if (!enterReady || filterOpen) return;
-    searchInputRef.current?.focus();
+    if (!enterReady || filterOpen) {
+      if (filterOpen) filterWasOpenRef.current = true;
+      return;
+    }
+    let cancelFocus: (() => void) | null = null;
+    let cancelWait: (() => void) | null = null;
+    const runFocus = () => {
+      cancelFocus = focusHostTextInput(searchInputRef.current);
+    };
+    if (filterWasOpenRef.current) {
+      filterWasOpenRef.current = false;
+      cancelWait = afterHostImeFocus(runFocus);
+    } else {
+      runFocus();
+    }
+    return () => {
+      cancelWait?.();
+      cancelFocus?.();
+    };
   }, [enterReady, filterOpen]);
 
   /**
@@ -391,7 +383,7 @@ export default function TransactionSearchScreen() {
     return pool.filter((row) => {
       if (excludeId && row.id === excludeId) return false;
       return matchesTransactionSearch(
-        toCandidate(row, archivedAccountIds),
+        transactionSearchCandidateFromRow(row, archivedAccountIds),
         query,
         filters,
         linkParticipants,
@@ -535,7 +527,7 @@ export default function TransactionSearchScreen() {
 
       {mode === 'link' ? (
         <Text style={styles.modeHint}>
-          Tap a transaction to link it. Notes & T-id search; filters optional.
+          Tap a transaction to link it. Search or filter, optional.
         </Text>
       ) : null}
 
@@ -686,7 +678,7 @@ const styles = StyleSheet.create({
     marginBottom: space[8],
   },
   list: {
-    paddingBottom: space[40],
+    paddingBottom: layout.screenBottomPadding,
     flexGrow: 1,
   },
 });

@@ -44,7 +44,7 @@ import {
   type AccountTypeRow,
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
 
 import { REWARD_CONVERSION_ENABLED } from '../config';
 import { CASHBACK_RATES_PATH } from '../routes';
@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
   },
   list: {
     gap: space[10],
-    paddingBottom: space[24],
+    paddingBottom: layout.screenBottomPadding,
   },
   row: {
     flexDirection: 'row',

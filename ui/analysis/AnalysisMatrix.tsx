@@ -18,11 +18,11 @@ import type { AmountDisplayFormat } from '@/domain/money';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { MoneyText } from '@/ui/components/MoneyText';
+import { DisclosureChevron, MotionView } from '@/ui/motion';
 import {
   colors,
   fonts,
   fontSize,
-  iconSize,
   moneyFlow,
   radii,
   rgbaFromHex,
@@ -459,9 +459,8 @@ export function AnalysisMatrix({
                       </Text>
                     </View>
                     {hasSubs ? (
-                      <Ionicons
-                        name={open ? 'chevron-down' : 'chevron-forward'}
-                        size={iconSize.chevron}
+                      <DisclosureChevron
+                        open={open}
                         color={colors.textMuted}
                         style={styles.catCaret}
                       />
@@ -489,8 +488,9 @@ export function AnalysisMatrix({
                     ) : (
                       catLabel
                     )}
-                    {open
-                      ? cat.subRows.map((sub) => (
+                    {open ? (
+                      <MotionView>
+                        {cat.subRows.map((sub) => (
                           <View
                             key={`lbl-sub-${sub.subcategoryId}`}
                             style={[styles.labelRow, styles.subLabelRow]}
@@ -503,8 +503,9 @@ export function AnalysisMatrix({
                               {sub.subcategoryName}
                             </Text>
                           </View>
-                        ))
-                      : null}
+                        ))}
+                      </MotionView>
+                    ) : null}
                   </View>
                 );
               })}
@@ -527,7 +528,7 @@ export function AnalysisMatrix({
             >
               <ScrollView
                 horizontal
-                showsHorizontalScrollIndicator
+                showsHorizontalScrollIndicator={false}
                 nestedScrollEnabled
                 bounces
                 contentContainerStyle={{
@@ -648,8 +649,9 @@ export function AnalysisMatrix({
                           shareOfGrand: share,
                         })}
                       </View>
-                      {open
-                        ? cat.subRows.map((sub: SubCategoryMatrixRow) => (
+                      {open ? (
+                        <MotionView>
+                          {cat.subRows.map((sub: SubCategoryMatrixRow) => (
                             <View
                               key={`amt-sub-${sub.subcategoryId}`}
                               style={[styles.amountRow, styles.subAmountRow]}
@@ -684,8 +686,9 @@ export function AnalysisMatrix({
                                 ),
                               })}
                             </View>
-                          ))
-                        : null}
+                          ))}
+                        </MotionView>
+                      ) : null}
                     </View>
                   );
                 })}

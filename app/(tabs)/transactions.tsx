@@ -80,6 +80,7 @@ export default function TransactionsTabScreen() {
   const [rows, setRows] = useState<GlobalRecentTransaction[]>(
     () => paintOnMount?.rows ?? [],
   );
+  const rowsRef = useRef(rows);
   const [currencySymbol, setCurrencySymbol] = useState(
     () => paintOnMount?.currencySymbol ?? '₹',
   );
@@ -98,9 +99,6 @@ export default function TransactionsTabScreen() {
   } | null>(null);
   const txnListScroll = useRestoreTxnListScroll();
   const [error, setError] = useState<string | null>(null);
-  const [limit, setLimit] = useState(
-    () => paintOnMount?.limit ?? RECENT_TXN_PAGE_SIZE,
-  );
   const [hasMore, setHasMore] = useState(
     () => paintOnMount?.hasMore ?? false,
   );
@@ -115,6 +113,11 @@ export default function TransactionsTabScreen() {
         })),
       ),
   );
+  const dayTotalsRef = useRef(dayTotals);
+  const limitRef = useRef(paintOnMount?.limit ?? RECENT_TXN_PAGE_SIZE);
+  const loadingMoreRef = useRef(false);
+  const requestSeqRef = useRef(0);
+  const lastLoadedEpochRef = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     if (!userId) {
@@ -122,8 +125,17 @@ export default function TransactionsTabScreen() {
       setError('Profile not ready.');
       return;
     }
+    // Writes bump the paint epoch and clear the cache; skip redundant focus refetches.
+    if (
+      rowsRef.current.length > 0 &&
+      lastLoadedEpochRef.current === getPaintEpoch()
+    ) {
+      return;
+    }
     beginSoftLoad(GLOBAL_TXN_PAINT_KEY);
     setError(null);
+    const seq = ++requestSeqRef.current;
+    const targetLimit = limitRef.current;
 
     const maxAttempts = 3;
     try {
@@ -132,28 +144,32 @@ export default function TransactionsTabScreen() {
         const db = await openAppDatabase();
         const [profile, list] = await Promise.all([
           getUserProfile(db, userId),
-          listGlobalRecentTransactions(db, userId, { limit: limit + 1 }),
+          listGlobalRecentTransactions(db, userId, {
+            limit: targetLimit + 1,
+          }),
         ]);
         if (getPaintEpoch() !== epoch) continue;
+        if (seq !== requestSeqRef.current) return;
 
         const nextCurrency = profile?.currencySymbol ?? currencySymbol;
         const nextAmount =
           profile?.amountDisplayFormat ?? amountDisplayFormat;
         const nextDate = profile?.dateDisplayFormat ?? dateDisplayFormat;
-        const nextHasMore = list.length > limit;
-        const nextRows = list.slice(0, limit);
+        const nextHasMore = list.length > targetLimit;
+        const nextRows = list.slice(0, targetLimit);
         const nextDayTotals = await listGlobalDayTotalsForIsoDates(
           db,
           userId,
           nextRows.map((r) => r.transactionDate),
         );
         if (getPaintEpoch() !== epoch) continue;
+        if (seq !== requestSeqRef.current) return;
 
         const wrote = writeGlobalRecentPaintCache(
           userId,
           {
             rows: nextRows,
-            limit,
+            limit: targetLimit,
             hasMore: nextHasMore,
             currencySymbol: nextCurrency,
             dateDisplayFormat: nextDate,
@@ -163,12 +179,17 @@ export default function TransactionsTabScreen() {
           epoch,
         );
         if (!wrote) continue;
+        if (seq !== requestSeqRef.current) return;
 
         if (profile) {
           setCurrencySymbol(profile.currencySymbol);
           setAmountDisplayFormat(profile.amountDisplayFormat);
           setDateDisplayFormat(profile.dateDisplayFormat);
         }
+        rowsRef.current = nextRows;
+        dayTotalsRef.current = nextDayTotals;
+        limitRef.current = targetLimit;
+        lastLoadedEpochRef.current = epoch;
         setHasMore(nextHasMore);
         setRows(nextRows);
         setDayTotals(nextDayTotals);
@@ -176,6 +197,7 @@ export default function TransactionsTabScreen() {
         break;
       }
     } catch (e) {
+      if (seq !== requestSeqRef.current) return;
       setError(
         e instanceof Error ? e.message : 'Could not load transactions.',
       );
@@ -184,13 +206,86 @@ export default function TransactionsTabScreen() {
     }
   }, [
     userId,
-    limit,
     currencySymbol,
     amountDisplayFormat,
     dateDisplayFormat,
     beginSoftLoad,
     markSoftPainted,
     setLoading,
+  ]);
+
+  const loadNextPage = useCallback(async () => {
+    if (!userId || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setError(null);
+    const seq = ++requestSeqRef.current;
+    const epoch = getPaintEpoch();
+    try {
+      const db = await openAppDatabase();
+      const list = await listGlobalRecentTransactions(db, userId, {
+        limit: RECENT_TXN_PAGE_SIZE + 1,
+        offset: rowsRef.current.length,
+      });
+      if (getPaintEpoch() !== epoch) {
+        await load();
+        return;
+      }
+      if (seq !== requestSeqRef.current) return;
+
+      const nextRows = list.slice(0, RECENT_TXN_PAGE_SIZE);
+      const nextHasMore = list.length > RECENT_TXN_PAGE_SIZE;
+      const extraTotals = await listGlobalDayTotalsForIsoDates(
+        db,
+        userId,
+        nextRows.map((r) => r.transactionDate),
+      );
+      if (getPaintEpoch() !== epoch) {
+        await load();
+        return;
+      }
+      if (seq !== requestSeqRef.current) return;
+
+      const mergedRows = [...rowsRef.current, ...nextRows];
+      const mergedTotals = new Map(dayTotalsRef.current);
+      extraTotals.forEach((value, key) => mergedTotals.set(key, value));
+      const wrote = writeGlobalRecentPaintCache(
+        userId,
+        {
+          rows: mergedRows,
+          limit: mergedRows.length,
+          hasMore: nextHasMore,
+          currencySymbol,
+          dateDisplayFormat,
+          amountDisplayFormat,
+          dayTotals: mergedTotals,
+        },
+        epoch,
+      );
+      if (!wrote) {
+        await load();
+        return;
+      }
+      rowsRef.current = mergedRows;
+      dayTotalsRef.current = mergedTotals;
+      limitRef.current = mergedRows.length;
+      lastLoadedEpochRef.current = epoch;
+      setRows(mergedRows);
+      setDayTotals(mergedTotals);
+      setHasMore(nextHasMore);
+    } catch (e) {
+      if (seq !== requestSeqRef.current) return;
+      setError(
+        e instanceof Error ? e.message : 'Could not load transactions.',
+      );
+    } finally {
+      loadingMoreRef.current = false;
+    }
+  }, [
+    userId,
+    currencySymbol,
+    amountDisplayFormat,
+    dateDisplayFormat,
+    load,
   ]);
 
   useFocusEffect(
@@ -281,9 +376,7 @@ export default function TransactionsTabScreen() {
           }
           ListFooterComponent={
             hasMore ? (
-              <LedgerLoadNextButton
-                onPress={() => setLimit((n) => n + RECENT_TXN_PAGE_SIZE)}
-              />
+              <LedgerLoadNextButton onPress={() => void loadNextPage()} />
             ) : null
           }
           renderItem={({ item }) => (

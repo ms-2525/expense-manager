@@ -114,7 +114,9 @@ export function validateImport(
     };
   }
 
-  const missing = missingExcelHeaders(sheet.headers, IMPORT_HEADERS);
+  // Only always-required columns must exist; type-specific / optional columns
+  // can be omitted and are treated as blank (row rules still require by type).
+  const missing = missingExcelHeaders(sheet.headers, ['Date', 'Type']);
   if (missing.length > 0) {
     return {
       ok: false,
@@ -197,11 +199,45 @@ export function validateImport(
   };
 
   const fileDisplayIds = new Set<string>();
+  const fileDisplayIdRows = new Map<string, number[]>();
   for (const rowIndex of dataRowIndexes) {
     const rawRow = sheet.rows[rowIndex]!;
     const rawId = cellToOptionalString(get(rawRow, 'Transaction Id'));
     if (rawId && DISPLAY_ID_PATTERN.test(rawId)) {
-      fileDisplayIds.add(rawId.toUpperCase());
+      const id = rawId.toUpperCase();
+      fileDisplayIds.add(id);
+      const list = fileDisplayIdRows.get(id) ?? [];
+      list.push(rowIndex + 2);
+      fileDisplayIdRows.set(id, list);
+    }
+  }
+  for (const [id, rows] of fileDisplayIdRows) {
+    if (rows.length <= 1) continue;
+    for (const row of rows) {
+      pushError(
+        errors,
+        row,
+        'Transaction Id',
+        `Duplicate Transaction Id "${id}" in this file.`,
+      );
+    }
+  }
+  const hasLinkedParentColumn = col.has(excelHeaderKey('Linked Parent Id'));
+
+  // Export writes children on a parent row and the parent on each child row.
+  // Keep the single-link direction from becoming a mutual cycle on import.
+  const fileLinkTargets = new Map<string, string>();
+  for (const rowIndex of dataRowIndexes) {
+    const rawRow = sheet.rows[rowIndex]!;
+    const rawId = cellToOptionalString(get(rawRow, 'Transaction Id'));
+    if (!rawId || !DISPLAY_ID_PATTERN.test(rawId)) continue;
+    const parsed = parseLinkedTransactionDisplayIds(
+      cellToOptionalString(get(rawRow, 'Linked Transaction Id')),
+    );
+    if (!parsed.ok || parsed.ids.length !== 1) continue;
+    const target = parsed.ids[0]!.toUpperCase();
+    if (fileDisplayIds.has(target)) {
+      fileLinkTargets.set(rawId.toUpperCase(), target);
     }
   }
 
@@ -260,12 +296,16 @@ export function validateImport(
     let incomeAmountMinor = 0;
     let expenseAmountMinor = 0;
     let transferAmountMinor = 0;
+    let incomeAmountInvalid = false;
+    let expenseAmountInvalid = false;
+    let transferAmountInvalid = false;
     try {
       incomeAmountMinor = cellToMinorAmount(
         get(rawRow, 'Income Amount'),
         'Income Amount',
       );
     } catch (e) {
+      incomeAmountInvalid = true;
       pushError(
         errors,
         excelRow,
@@ -279,6 +319,7 @@ export function validateImport(
         'Expense Amount',
       );
     } catch (e) {
+      expenseAmountInvalid = true;
       pushError(
         errors,
         excelRow,
@@ -292,6 +333,7 @@ export function validateImport(
         'Transfer Amount',
       );
     } catch (e) {
+      transferAmountInvalid = true;
       pushError(
         errors,
         excelRow,
@@ -334,6 +376,14 @@ export function validateImport(
       );
     }
     if (type === 'transfer') {
+      if (cashbackPercentBp != null) {
+        pushError(
+          errors,
+          excelRow,
+          'Cashback Percent',
+          'Transfer cannot have cashback.',
+        );
+      }
       cashbackPercentBp = null;
     }
 
@@ -394,9 +444,80 @@ export function validateImport(
       categoryId: categoryName ? 'pending' : null,
       subcategoryId: subcategoryName ? 'pending' : null,
     })) {
-      // Map generic messages to columns where possible
+      // Skip derived noise for cells that already failed parsing.
+      if (expenseAmountInvalid && message === 'Expense amount is required.') {
+        continue;
+      }
+      if (incomeAmountInvalid && message === 'Income amount is required.') {
+        continue;
+      }
+      if (
+        transferAmountInvalid &&
+        message === 'Transfer amount must be greater than zero.'
+      ) {
+        continue;
+      }
+      if (
+        message === 'Account is required for income.' &&
+        inflowName
+      ) {
+        continue;
+      }
+      if (
+        message === 'Account is required for expense.' &&
+        outflowName
+      ) {
+        continue;
+      }
+      // Redundant when the type-specific role message also fires.
+      if (message === 'Only one amount role may be non-zero.') continue;
+
+      // Map generic messages to the actual offending column where possible
       let column = 'Type';
-      if (message.toLowerCase().includes('income amount')) column = 'Income Amount';
+      if (
+        message === 'Transfer requires both From and To accounts.'
+      ) {
+        // Skip duplicate noise when both names fell through to their own
+        // "does not match" / archived errors.
+        if (outflowName && inflowName) continue;
+        column = !outflowName ? 'Outflow Account' : 'Inflow Account';
+      } else if (
+        message === 'Transfer must only use the transfer amount.'
+      ) {
+        column =
+          incomeAmountMinor !== 0
+            ? 'Income Amount'
+            : expenseAmountMinor !== 0
+              ? 'Expense Amount'
+              : 'Transfer Amount';
+      } else if (message === 'Income must only use the income amount.') {
+        column =
+          expenseAmountMinor !== 0
+            ? 'Expense Amount'
+            : transferAmountMinor !== 0
+              ? 'Transfer Amount'
+              : 'Income Amount';
+      } else if (message === 'Expense must only use the expense amount.') {
+        column =
+          incomeAmountMinor !== 0
+            ? 'Income Amount'
+            : transferAmountMinor !== 0
+              ? 'Transfer Amount'
+              : 'Expense Amount';
+      } else if (message === 'Income must not set an outflow account.') {
+        column = 'Outflow Account';
+      } else if (message === 'Expense must not set an inflow account.') {
+        column = 'Inflow Account';
+      } else if (
+        message === 'From and To accounts must be different.'
+      ) {
+        column = 'Inflow Account';
+      } else if (message === 'Account is required for income.') {
+        column = 'Inflow Account';
+      } else if (message === 'Account is required for expense.') {
+        column = 'Outflow Account';
+      } else if (message.toLowerCase().includes('income amount'))
+        column = 'Income Amount';
       else if (message.toLowerCase().includes('expense amount'))
         column = 'Expense Amount';
       else if (message.toLowerCase().includes('transfer amount'))
@@ -408,15 +529,10 @@ export function validateImport(
         column = 'Outflow Account';
       else if (
         message.toLowerCase().includes('inflow') ||
-        message.toLowerCase().includes('to account') ||
-        message === 'Account is required for income.'
+        message.toLowerCase().includes('to account')
       )
-        column = type === 'income' ? 'Inflow Account' : 'Outflow Account';
+        column = 'Inflow Account';
       else if (message.toLowerCase().includes('category')) column = 'Category';
-      else if (message.toLowerCase().includes('account is required for expense'))
-        column = 'Outflow Account';
-      else if (message.toLowerCase().includes('both from and to'))
-        column = 'Outflow Account';
 
       // Skip category-required noise until we resolve category name below
       if (
@@ -430,7 +546,12 @@ export function validateImport(
       }
       if (message === 'Transfer cannot have a category.') {
         if (categoryName || subcategoryName) {
-          pushError(errors, excelRow, 'Category', message);
+          pushError(
+            errors,
+            excelRow,
+            categoryName ? 'Category' : 'Subcategory',
+            message,
+          );
         }
         continue;
       }
@@ -508,13 +629,6 @@ export function validateImport(
           }
         }
       }
-    } else if (categoryName || subcategoryName) {
-      pushError(
-        errors,
-        excelRow,
-        'Category',
-        'Transfer cannot have a category.',
-      );
     }
 
     let paymentModeId: string | null = null;
@@ -590,46 +704,111 @@ export function validateImport(
       fileDisplayIdRaw && DISPLAY_ID_PATTERN.test(fileDisplayIdRaw)
         ? fileDisplayIdRaw.toUpperCase()
         : null;
-    const parsedLinked = parseLinkedTransactionDisplayIds(linkedRaw);
-    if (!parsedLinked.ok) {
-      pushError(
-        errors,
-        excelRow,
-        'Linked Transaction Id',
-        `“${parsedLinked.invalidToken}” must look like T-000001.`,
+    const selfDisplayId = fileDisplayId?.toUpperCase() ?? null;
+    const lookupLiveTransactionId = (targetId: string): string | null => {
+      const direct = context.displayIdToUuid.get(targetId);
+      if (direct) return direct;
+      for (const [k, v] of context.displayIdToUuid) {
+        if (k.toUpperCase() === targetId) return v;
+      }
+      return null;
+    };
+
+    if (hasLinkedParentColumn) {
+      // Export-only Linked Parent Id is authoritative for direction; parent
+      // rows may list children in Linked Transaction Id for display only.
+      const linkedParentRaw = cellToOptionalString(
+        get(rawRow, 'Linked Parent Id'),
       );
-    } else if (parsedLinked.ids.length === 1) {
-      const linkedDisplayId = parsedLinked.ids[0]!;
-      // Prefer a Transaction Id in this sheet so export → import on the same
-      // device links the new pair, not the old live T-id.
-      if (fileDisplayIds.has(linkedDisplayId.toUpperCase())) {
-        linkedFileDisplayId = linkedDisplayId.toUpperCase();
-      } else {
-        const uuid = context.displayIdToUuid.get(linkedDisplayId.toUpperCase())
-          ?? context.displayIdToUuid.get(linkedDisplayId);
-        let found: string | undefined = uuid;
-        if (!found) {
-          for (const [k, v] of context.displayIdToUuid) {
-            if (k.toUpperCase() === linkedDisplayId.toUpperCase()) {
-              found = v;
-              break;
+      if (linkedParentRaw) {
+        const parsedParent =
+          parseLinkedTransactionDisplayIds(linkedParentRaw);
+        if (!parsedParent.ok) {
+          pushError(
+            errors,
+            excelRow,
+            'Linked Parent Id',
+            `“${parsedParent.invalidToken}” must look like T-000001.`,
+          );
+        } else if (parsedParent.ids.length !== 1) {
+          pushError(
+            errors,
+            excelRow,
+            'Linked Parent Id',
+            'Linked Parent Id must be a single T-###### id.',
+          );
+        } else {
+          const targetId = parsedParent.ids[0]!.toUpperCase();
+          if (selfDisplayId && targetId === selfDisplayId) {
+            pushError(
+              errors,
+              excelRow,
+              'Linked Parent Id',
+              'A transaction cannot link to itself.',
+            );
+          } else if (fileDisplayIds.has(targetId)) {
+            linkedFileDisplayId = targetId;
+          } else {
+            const found = lookupLiveTransactionId(targetId);
+            if (found) {
+              linkedTransactionId = found;
+            } else {
+              pushError(
+                errors,
+                excelRow,
+                'Linked Parent Id',
+                `“${targetId}” does not match an existing transaction or a Transaction Id in this file.`,
+              );
             }
           }
         }
-        if (found) {
-          linkedTransactionId = found;
-        } else {
+      }
+    } else {
+      const parsedLinked = parseLinkedTransactionDisplayIds(linkedRaw);
+      if (!parsedLinked.ok) {
+        pushError(
+          errors,
+          excelRow,
+          'Linked Transaction Id',
+          `“${parsedLinked.invalidToken}” must look like T-000001.`,
+        );
+      } else if (parsedLinked.ids.length === 1) {
+        const linkedDisplayId = parsedLinked.ids[0]!.toUpperCase();
+        if (selfDisplayId && linkedDisplayId === selfDisplayId) {
           pushError(
             errors,
             excelRow,
             'Linked Transaction Id',
-            `“${linkedDisplayId}” does not match an existing transaction or a Transaction Id in this file.`,
+            'A transaction cannot link to itself.',
           );
+        } else if (fileDisplayIds.has(linkedDisplayId)) {
+          // Prefer a Transaction Id in this sheet so export → import on the
+          // same device links the new pair, not the old live T-id.
+          const reciprocal =
+            selfDisplayId != null &&
+            fileLinkTargets.get(linkedDisplayId) === selfDisplayId &&
+            fileLinkTargets.get(selfDisplayId) === linkedDisplayId;
+          // Older display id is the parent; leave its link blank.
+          if (!(reciprocal && selfDisplayId < linkedDisplayId)) {
+            linkedFileDisplayId = linkedDisplayId;
+          }
+        } else {
+          const found = lookupLiveTransactionId(linkedDisplayId);
+          if (found) {
+            linkedTransactionId = found;
+          } else {
+            pushError(
+              errors,
+              excelRow,
+              'Linked Transaction Id',
+              `“${linkedDisplayId}” does not match an existing transaction or a Transaction Id in this file.`,
+            );
+          }
         }
+      } else if (parsedLinked.ids.length > 1) {
+        // Parent export rows list child T-ids (reverse links). Storage is child→parent only.
+        linkedTransactionId = null;
       }
-    } else if (parsedLinked.ids.length > 1) {
-      // Parent export rows list child T-ids (reverse links). Storage is child→parent only.
-      linkedTransactionId = null;
     }
 
     if (errors.length > rowErrorsBefore) {

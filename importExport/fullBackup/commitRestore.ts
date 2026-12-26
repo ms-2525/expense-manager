@@ -8,13 +8,22 @@
 
 import { canonicalAttachmentStorageKey } from '@/domain/attachments';
 import type { AppDatabase } from '@/storage/local';
-import { clearAllPaints, runDbWrite, withDbTransaction } from '@/storage/local';
+import {
+  clearAllPaints,
+  runDbWrite,
+  SCHEMA_VERSION,
+  withDbTransaction,
+} from '@/storage/local';
 import {
   setDataMode,
   type DataMode,
 } from '@/storage/mode/dataMode';
 import { SHOW_DATA_MODE_ONBOARDING } from '@/storage/mode/dataModeFlags';
 
+import {
+  assertBackupFileShape,
+  validateBackupForRestore,
+} from './parseBackup';
 import {
   applyProfileExclusions,
   remapTablesToUserId,
@@ -57,9 +66,12 @@ function bindRestoreValue(
   raw: unknown,
   row?: Record<string, unknown>,
 ): string | number | null {
-  if (ATTACHMENT_STORAGE_KEY_TABLES.has(table) && column === 'storage_key') {
-    const id = typeof row?.id === 'string' ? row.id : '';
-    return canonicalAttachmentStorageKey(id);
+  if (ATTACHMENT_STORAGE_KEY_TABLES.has(table)) {
+    if (column === 'id' && typeof raw === 'string') return raw.trim();
+    if (column === 'storage_key') {
+      const id = typeof row?.id === 'string' ? row.id.trim() : '';
+      return canonicalAttachmentStorageKey(id);
+    }
   }
   const bound = toBindValue(raw);
   if (bound !== null) return bound;
@@ -85,6 +97,8 @@ export type CommitRestoreResult = {
   ledgerRestored: true;
   /** AsyncStorage em:data_mode was updated to match profile. */
   modeGateSynced: boolean;
+  /** PRAGMA foreign_keys = ON succeeded after the commit. */
+  foreignKeysRestored: boolean;
 };
 
 export async function commitRestore(
@@ -92,12 +106,16 @@ export async function commitRestore(
   deviceUserId: string,
   file: FullBackupFileV1,
 ): Promise<CommitRestoreResult> {
-  const backupUserId = resolveBackupUserId(file.tables);
+  const shaped = assertBackupFileShape(file);
+  const gated = validateBackupForRestore(shaped, SCHEMA_VERSION);
+  if (!gated.ok) throw new Error(gated.message);
+
+  const backupUserId = resolveBackupUserId(shaped.tables);
   if (!backupUserId) {
     throw new Error(RESTORE_MISSING_PROFILE_MESSAGE);
   }
 
-  let tables = remapTablesToUserId(file.tables, deviceUserId, backupUserId);
+  let tables = remapTablesToUserId(shaped.tables, deviceUserId, backupUserId);
   const txnCount = tables.transactions?.length ?? 0;
   const profileRow = tables.user_profile?.[0];
   if (!profileRow) {
@@ -120,9 +138,12 @@ export async function commitRestore(
     };
   }
 
+  let foreignKeysRestored = true;
   // FK pragma must run in autocommit — changes inside an open txn are ignored.
   await runDbWrite(async () => {
     await db.execAsync('PRAGMA foreign_keys = OFF');
+    let txnFailed = false;
+    let txnError: unknown;
     try {
       await withDbTransaction(db, async () => {
         for (const table of DELETE_ORDER) {
@@ -150,13 +171,25 @@ export async function commitRestore(
         // Still inside the txn: PRAGMA foreign_keys stays off (autocommit only).
         await assertNoSqliteForeignKeyViolations(db);
       });
+    } catch (e) {
+      txnFailed = true;
+      txnError = e;
     } finally {
-      await db.execAsync('PRAGMA foreign_keys = ON');
+      try {
+        await db.execAsync('PRAGMA foreign_keys = ON');
+      } catch {
+        if (!txnFailed) foreignKeysRestored = false;
+      }
     }
+    if (txnFailed) throw txnError;
   });
 
   // Books replaced — never keep pre-restore paints as truth.
-  clearAllPaints();
+  try {
+    clearAllPaints();
+  } catch {
+    // Paint cache clear is best-effort; the ledger is already committed.
+  }
 
   // After this point the ledger is the backup. Gate sync must not undo that fact.
   let modeGateSynced = true;
@@ -166,7 +199,7 @@ export async function commitRestore(
     modeGateSynced = false;
   }
 
-  return { ledgerRestored: true, modeGateSynced };
+  return { ledgerRestored: true, modeGateSynced, foreignKeysRestored };
 }
 
 async function updateProfile(
@@ -179,11 +212,14 @@ async function updateProfile(
   const values = cols.map((c) =>
     bindRestoreValue('user_profile', c, profile[c]),
   );
-  await db.runAsync(
+  const result = await db.runAsync(
     `UPDATE user_profile SET ${assignments} WHERE id = ?`,
     ...values,
     deviceUserId,
   );
+  if (!result || result.changes < 1) {
+    throw new Error('Restore could not update the user profile.');
+  }
 }
 
 /**

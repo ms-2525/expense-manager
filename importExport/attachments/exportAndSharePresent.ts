@@ -11,6 +11,7 @@ import {
   attachmentBytesExist,
   listAllAccountNoteAttachments,
   listAllAttachments,
+  relativeStorageKey,
   type AppDatabase,
 } from '@/storage/local';
 
@@ -33,31 +34,52 @@ type PresentAttachmentRow = {
   storageKey: string;
 };
 
-export async function listPresentAttachmentExportEntries(
+async function listAttachmentExportRows(
   db: AppDatabase,
   userId: string,
-): Promise<AttachmentsZipExportEntry[]> {
+): Promise<PresentAttachmentRow[]> {
   const [txnRows, noteRows, trackerNoteRows] = await Promise.all([
     listAllAttachments(db, userId),
     listAllAccountNoteAttachments(db, userId),
     listAllBillTrackerNoteAttachments(db, userId),
   ]);
-  const entries: AttachmentsZipExportEntry[] = [];
-  for (const row of [
-    ...txnRows,
-    ...noteRows,
-    ...trackerNoteRows,
-  ] as PresentAttachmentRow[]) {
-    if (!(await attachmentBytesExist(row.storageKey))) continue;
-    entries.push({
-      attachmentId: row.id,
-      originalFilename: row.originalFilename,
-      contentType: row.contentType,
-      byteSize: row.byteSize,
-      fileUri: absoluteAttachmentUri(row.storageKey),
-    });
+  return [...txnRows, ...noteRows, ...trackerNoteRows] as PresentAttachmentRow[];
+}
+
+/** All attachment records with their local file URIs (no filesystem stats). */
+export async function listAttachmentExportEntries(
+  db: AppDatabase,
+  userId: string,
+): Promise<AttachmentsZipExportEntry[]> {
+  const rows = await listAttachmentExportRows(db, userId);
+  return rows.map((row) => ({
+    attachmentId: row.id,
+    originalFilename: row.originalFilename,
+    contentType: row.contentType,
+    byteSize: row.byteSize,
+    fileUri: absoluteAttachmentUri(row.storageKey),
+    storageKey: row.storageKey,
+  }));
+}
+
+/** Keep entries whose file bytes exist on disk. */
+export async function filterPresentAttachmentExportEntries(
+  entries: readonly AttachmentsZipExportEntry[],
+): Promise<AttachmentsZipExportEntry[]> {
+  const present: AttachmentsZipExportEntry[] = [];
+  for (const entry of entries) {
+    const key = entry.storageKey ?? relativeStorageKey(entry.attachmentId);
+    if (await attachmentBytesExist(key)) present.push(entry);
   }
-  return entries;
+  return present;
+}
+
+export async function listPresentAttachmentExportEntries(
+  db: AppDatabase,
+  userId: string,
+): Promise<AttachmentsZipExportEntry[]> {
+  const entries = await listAttachmentExportEntries(db, userId);
+  return filterPresentAttachmentExportEntries(entries);
 }
 
 export async function countPresentAttachmentFiles(

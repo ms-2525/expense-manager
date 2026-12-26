@@ -97,7 +97,7 @@ export default function RecurringDetailScreen() {
   }
 
   return (
-    <Screen edges={['left', 'right']} contentStyle={styles.screenFlush}>
+    <Screen edges={['left', 'right', 'bottom']} contentStyle={styles.screenFlush}>
       <RecurringTemplateForm
         key={template.updatedAt}
         readOnly

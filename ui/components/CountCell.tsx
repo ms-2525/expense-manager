@@ -21,7 +21,7 @@ import {
 } from '@/domain/money';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
-export type CountCellTone = 'exp' | 'inc' | 'xfer' | 'ok' | 'warn';
+export type CountCellTone = 'exp' | 'inc' | 'inv' | 'xfer' | 'ok' | 'warn';
 
 export type CountSplitItem = {
   n: string | number;
@@ -59,6 +59,7 @@ function CountMetric({
           styles.n,
           tone === 'exp' && styles.nExp,
           tone === 'inc' && styles.nInc,
+          tone === 'inv' && styles.nInv,
           tone === 'xfer' && styles.nXfer,
           tone === 'ok' && styles.nOk,
           tone === 'warn' && styles.nWarn,
@@ -218,6 +219,8 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: fontSize.xl,
     color: colors.textPrimary,
+    alignSelf: 'stretch',
+    textAlign: 'center',
   },
   label: {
     fontFamily: fonts.semibold,
@@ -228,6 +231,7 @@ const styles = StyleSheet.create({
   },
   nExp: { color: colors.moneyNegative },
   nInc: { color: colors.moneyPositive },
+  nInv: { color: colors.accentOrange },
   nXfer: { color: colors.primaryInk },
   nOk: { color: colors.moneyPositive },
   nWarn: { color: colors.btnWarningLabel },

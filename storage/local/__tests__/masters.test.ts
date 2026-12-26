@@ -952,8 +952,14 @@ describe('masters storage (ticket 04)', () => {
     expect(income.map((c) => c.name)).toEqual(['Bonus', 'Others', 'Yield']);
   });
 
-  it('creates tags with append sort_order', async () => {
+  it('creates tags with append sort_order and rejects export-delimiter characters', async () => {
     const { db } = createMemoryDb();
+    await expect(createTag(db, userId, { name: 'A,B' })).rejects.toThrow(
+      /comma or semicolon/i,
+    );
+    await expect(createTag(db, userId, { name: 'A;B' })).rejects.toThrow(
+      /comma or semicolon/i,
+    );
     await createTag(db, userId, { name: 'Home' });
     await createTag(db, userId, { name: 'Work' });
     const list = await listTags(db, userId);
@@ -961,6 +967,23 @@ describe('masters storage (ticket 04)', () => {
     expect(list.map((t) => t.sortOrder)).toEqual([0, 1]);
     await deleteTag(db, userId, list[0].id);
     expect(await listTags(db, userId)).toHaveLength(1);
+  });
+
+  it('strips leading hashes before empty/length tag validation', async () => {
+    const { db } = createMemoryDb();
+    await expect(createTag(db, userId, { name: '#' })).rejects.toThrow(
+      /required/i,
+    );
+    await expect(createTag(db, userId, { name: ' # ' })).rejects.toThrow(
+      /required/i,
+    );
+    await expect(
+      createTag(db, userId, { name: `#${'x'.repeat(41)}` }),
+    ).rejects.toThrow(/too long/i);
+    const tag = await createTag(db, userId, { name: `#${'x'.repeat(40)}` });
+    expect(tag.name).toBe('x'.repeat(40));
+    const updated = await updateTag(db, userId, tag.id, { name: '##Fresh' });
+    expect(updated.name).toBe('Fresh');
   });
 
   it('sorts subcategories within parent only', async () => {

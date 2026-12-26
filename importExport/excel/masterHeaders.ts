@@ -3,12 +3,13 @@
  * Icon is a separate column (never embedded in Name).
  * Tags + Cashback Rates have no icon in the app schema.
  *
- * Accounts / Bill Trackers / Recurring / Budgets are export-only
- * (Include masters ON); not in MASTER_SHEET_NAMES so Import masters
- * ignores them. Not on the download template.
+ * Accounts / Account Types / Bill Trackers / Recurring / Budgets are
+ * export-only (Include masters ON); not in MASTER_SHEET_NAMES so Import
+ * masters ignores them. Not on the download template.
  */
 
 export const MASTER_SHEET_ACCOUNTS = 'Accounts' as const;
+export const MASTER_SHEET_ACCOUNT_TYPES = 'Account Types' as const;
 export const MASTER_SHEET_BILL_TRACKERS = 'Bill Trackers' as const;
 export const MASTER_SHEET_RECURRING = 'Recurring' as const;
 export const MASTER_SHEET_BUDGETS = 'Budgets' as const;
@@ -45,6 +46,16 @@ export const ACCOUNTS_HEADERS = [
   'Reward Point Value',
   'Notes',
   'Attachments',
+  'Sort Order',
+  'Color',
+] as const;
+
+/** Export-only Account Types master sheet. */
+export const ACCOUNT_TYPES_HEADERS = [
+  'Name',
+  'Credit Card',
+  'System',
+  'Sort Order',
 ] as const;
 
 /** Export-only Bill Trackers sheet (not ledger accounts). */
@@ -55,6 +66,7 @@ export const BILL_TRACKERS_HEADERS = [
   'Payment Grace Period',
   'Notes',
   'Attachments',
+  'Sort Order',
 ] as const;
 
 /** Export-only Recurring sheet (rules, not posted catch-up rows). */
@@ -106,6 +118,12 @@ export const CATEGORIES_HEADERS = [
   'Investment',
 ] as const;
 
+/** Export adds captured sort order (import accepts older sheets). */
+export const CATEGORIES_EXPORT_HEADERS = [
+  ...CATEGORIES_HEADERS,
+  'Sort Order',
+] as const;
+
 /** Subcategories: Category Kind, Category, Name, Icon */
 export const SUBCATEGORIES_HEADERS = [
   'Category Kind',
@@ -114,16 +132,42 @@ export const SUBCATEGORIES_HEADERS = [
   'Icon',
 ] as const;
 
+export const SUBCATEGORIES_EXPORT_HEADERS = [
+  ...SUBCATEGORIES_HEADERS,
+  'Sort Order',
+] as const;
+
 /** Payment modes / Payees: Name, Icon */
 export const NAMED_ICON_MASTER_HEADERS = ['Name', 'Icon'] as const;
+export const NAMED_ICON_EXPORT_HEADERS = [
+  ...NAMED_ICON_MASTER_HEADERS,
+  'Sort Order',
+] as const;
 
-/** Payees export only — import still requires Name + Icon and ignores Aliases. */
-export const PAYEES_EXPORT_HEADERS = ['Name', 'Icon', 'Aliases'] as const;
+/** Payees export includes aliases + sort order; import reads Aliases only (not Sort Order). */
+export const PAYEES_EXPORT_HEADERS = [
+  'Name',
+  'Icon',
+  'Aliases',
+  'Sort Order',
+] as const;
+
+/** Import template shows the optional Aliases column (no Sort Order). */
+export const PAYEES_TEMPLATE_HEADERS = [
+  'Name',
+  'Icon',
+  'Aliases',
+] as const;
 
 /** Tags: Name only (no icon field in schema) */
 export const TAGS_HEADERS = ['Name'] as const;
+export const TAGS_EXPORT_HEADERS = ['Name', 'Sort Order'] as const;
 
 /** Cashback rates: Percent only (no icon) */
 export const CASHBACK_RATES_HEADERS = ['Percent'] as const;
+export const CASHBACK_RATES_EXPORT_HEADERS = [
+  'Percent',
+  'Sort Order',
+] as const;
 
 export const MAX_MASTER_SHEET_ROWS = 150;

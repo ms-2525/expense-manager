@@ -4,6 +4,7 @@
  * Invalidated via shared paintInvalidation on money writes / wipe.
  */
 
+import type { HubWarningKind } from '@/domain/creditCardStatus';
 import type { DateDisplayFormat, HomePeriodState } from '@/domain/dates';
 import type { AmountDisplayFormat } from '@/domain/money';
 
@@ -23,6 +24,8 @@ export type HomeMoneyPaintCache = {
   lastTxnById: Map<string, string>;
   /** Account id → newest line is reconciled (Home Last-txn date colour). */
   lastTxnReconciledById: Map<string, boolean>;
+  /** Credit-card account id → orange/red badge warning. */
+  cardWarningByAccountId?: Map<string, HubWarningKind>;
   currencySymbol: string;
   dateDisplayFormat: DateDisplayFormat;
   amountDisplayFormat: AmountDisplayFormat;

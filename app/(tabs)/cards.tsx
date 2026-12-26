@@ -33,7 +33,7 @@ import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
-import { MotionView } from '@/ui/motion';
+import { MotionView, SwapFadeView } from '@/ui/motion';
 import { CardsHubCard } from '@/ui/cards/CardsHubCard';
 import { CardsHubFilterChips } from '@/ui/cards/CardsHubFilterChips';
 import {
@@ -262,6 +262,7 @@ export default function CardsHubScreen() {
                 { paddingBottom: tabBarScrollPad },
               ]}
               showsVerticalScrollIndicator={false}
+              overScrollMode="never"
             >
           <MotionView>
             {accountOptions.length > 1 ? (
@@ -305,59 +306,62 @@ export default function CardsHubScreen() {
               />
             ) : null}
 
-            {paintGate.showFilterEmpty ? (
-              <EmptyState
-                icon="filter-outline"
-                title="No cards in this filter"
-                body={cardsHubFilterEmptyCopy({
-                  source: sourceKey,
-                  trackerCount: trackersHub.rows.length,
-                  pickerId: accountId,
-                })}
-              />
-            ) : (
-              <View style={styles.list}>
-                {hubList.map((item) =>
-                  item.kind === 'account' ? (
-                    <CardsHubCard
-                      key={`account:${item.status.hub.accountId}`}
-                      status={item.status}
-                      currencySymbol={currencySymbol}
-                      dateDisplayFormat={dateDisplayFormat}
-                      amountDisplayFormat={amountDisplayFormat}
-                      onPress={
-                        item.status.incomplete
-                          ? undefined
-                          : () =>
-                              router.push(
-                                `/cards/${item.status.hub.accountId}` as Href,
-                              )
-                      }
-                    />
-                  ) : (
-                    <CardsHubCard
-                      key={`tracker:${item.tile.id}`}
-                      status={item.tile.paint.status}
-                      currencySymbol={currencySymbol}
-                      dateDisplayFormat={dateDisplayFormat}
-                      amountDisplayFormat={amountDisplayFormat}
-                      hideOutstanding={item.tile.paint.hideOutstanding}
-                      cornerRibbon={item.tile.paint.cornerRibbon}
-                      lastDueMinor={item.tile.paint.lastDueMinor}
-                      lastPaidMinor={item.tile.paint.lastPaidMinor}
-                      lastPendingMinor={item.tile.paint.lastPendingMinor}
-                      hideLastMoney={item.tile.paint.hideLastMoney}
-                      lastPaidViaLabel={item.tile.paint.lastPaidViaLabel}
-                      onPress={() =>
-                        router.push(
-                          billTrackerDetailHref(item.tile.id) as Href,
-                        )
-                      }
-                    />
-                  ),
-                )}
-              </View>
-            )}
+            <SwapFadeView
+              swapKey={`${sourceKey}|${filterKey}|${accountId ?? ''}`}
+            >
+              {paintGate.showFilterEmpty ? (
+                <EmptyState
+                  icon="filter-outline"
+                  title="No cards in this filter"
+                  body={cardsHubFilterEmptyCopy({
+                    source: sourceKey,
+                    trackerCount: trackersHub.rows.length,
+                    pickerId: accountId,
+                  })}
+                />
+              ) : (
+                <View style={styles.list}>
+                  {hubList.map((item) =>
+                    item.kind === 'account' ? (
+                      <CardsHubCard
+                        key={`account:${item.status.hub.accountId}`}
+                        status={item.status}
+                        currencySymbol={currencySymbol}
+                        dateDisplayFormat={dateDisplayFormat}
+                        amountDisplayFormat={amountDisplayFormat}
+                        onPress={
+                          item.status.incomplete
+                            ? undefined
+                            : () =>
+                                router.push(
+                                  `/cards/${item.status.hub.accountId}` as Href,
+                                )
+                        }
+                      />
+                    ) : (
+                      <CardsHubCard
+                        key={`tracker:${item.tile.id}`}
+                        status={item.tile.paint.status}
+                        currencySymbol={currencySymbol}
+                        dateDisplayFormat={dateDisplayFormat}
+                        amountDisplayFormat={amountDisplayFormat}
+                        cornerRibbon={item.tile.paint.cornerRibbon}
+                        lastDueMinor={item.tile.paint.lastDueMinor}
+                        lastPaidMinor={item.tile.paint.lastPaidMinor}
+                        lastPendingMinor={item.tile.paint.lastPendingMinor}
+                        hideLastMoney={item.tile.paint.hideLastMoney}
+                        lastPaidViaLabel={item.tile.paint.lastPaidViaLabel}
+                        onPress={() =>
+                          router.push(
+                            billTrackerDetailHref(item.tile.id) as Href,
+                          )
+                        }
+                      />
+                    ),
+                  )}
+                </View>
+              )}
+            </SwapFadeView>
 
             <CollapsedArchiveSection
               count={archivedList.length}

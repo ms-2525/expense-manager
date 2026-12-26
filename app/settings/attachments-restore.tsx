@@ -17,7 +17,7 @@ import {
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { Screen } from '@/ui/components/Screen';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
-import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
 
 export default function AttachmentsRestoreScreen() {
   const { userId } = useDataMode();
@@ -49,7 +49,11 @@ export default function AttachmentsRestoreScreen() {
 
   return (
     <Screen edges={['bottom', 'left', 'right']}>
-      <ScrollView contentContainerStyle={styles.pad}>
+      <ScrollView
+        contentContainerStyle={styles.pad}
+        showsVerticalScrollIndicator={false}
+        overScrollMode="never"
+      >
         <FieldLabel label="Format" />
         <Text style={styles.format}>.zip</Text>
         <Text style={styles.hint}>
@@ -77,7 +81,7 @@ export default function AttachmentsRestoreScreen() {
 }
 
 const styles = StyleSheet.create({
-  pad: { paddingTop: space[8], paddingBottom: space[32], gap: space[12] },
+  pad: { paddingTop: space[8], paddingBottom: layout.screenBottomPadding, gap: space[12] },
   format: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.body,
